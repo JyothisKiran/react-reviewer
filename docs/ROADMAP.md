@@ -38,12 +38,22 @@ Done when: build, lint and tests pass; the app shows cards for a real review; RE
 - Done when: RESULTS.md has a row per prompt version and the app uses the best one.
 - Complete: review.v2 is active and the v1/v2 results are recorded in [evals/RESULTS.md](../evals/RESULTS.md).
 
-## v3: Linter layer
+## v3: Linter layer (complete)
 - Run ESLint in the review pipeline through the ESLint Node API with an in-memory config: typescript-eslint parser, plus the recommended rules from react-hooks and jsx-a11y.
 - Pass the results into <linter_findings>. Show them in the UI as cards labelled "Linter".
 - Case 09 now counts in scoring: the false-positive rate becomes noisy/10.
 - Confirm it works in a production build on Vercel.
-Done when: linter cards appear, case 09 passes, and RESULTS.md is updated.
+Done when:
+- Linter cards appear — evidence: [LinterResults.tsx](../components/LinterResults.tsx), the linter-card tests in [ReviewResults.test.tsx](../components/ReviewResults.test.tsx), and the manual keyboard check.
+- Case 09 passes — evidence: the live check in plain Node and 3/3 in [v2-linter-repeat3-2026-11-27.json](../evals/results/v2-linter-repeat3-2026-11-27.json). The eval finding came from the seeded config value, not the real linter.
+- RESULTS.md is updated — evidence: [evals/RESULTS.md](../evals/RESULTS.md).
+
+Known issue: Under the Promptfoo loader, the default import of `@typescript-eslint/parser` evaluates to `undefined`, so ESLint falls back to Espree. In the evals this produced false `no-unused-vars` findings for imports used only as JSX (cases 07, 20, 23, 28) and parse diagnostics for TypeScript syntax. The app, the dev server and the production build load the parser correctly. The linter-on eval rows are therefore not representative of production.
+
+## v3.1: Make parser loading robust (not started)
+- Make parser loading robust under the Promptfoo loader.
+- Add a linter-only check under the Promptfoo loader.
+- Re-run the linter-on evals.
 
 ## v4: Review a GitHub pull request by link
 - Input for a public PR URL. Fetch changed files and patches through the GitHub REST API on the server, with an optional GITHUB_TOKEN for higher rate limits.
