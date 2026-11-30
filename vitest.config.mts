@@ -9,5 +9,15 @@ export default defineConfig({
     environment: "node",
     setupFiles: ["./vitest.setup.ts"],
     exclude: ["**/node_modules/**", ".next/**", "evals/**"],
+    coverage: {
+      provider: "v8",
+      reporter: ["text"],
+      thresholds: {
+        statements: 85,
+        branches: 77,
+        functions: 79,
+        lines: 88,
+      },
+    },
   },
 });
