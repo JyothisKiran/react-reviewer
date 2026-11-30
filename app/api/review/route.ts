@@ -68,7 +68,15 @@ export async function POST(request: Request) {
 
   const sources = (files as SourceFile[]).map(({ path, content }) => ({ path, content }));
   try {
-    const result = await reviewFiles(sources, { change: change as string | undefined, signal: request.signal });
+    const options: Parameters<typeof reviewFiles>[1] = {
+      change: change as string | undefined,
+      signal: request.signal,
+    };
+    if (process.env.NODE_ENV === "development" && process.env.E2E_FAKE_GEMINI === "1") {
+      const { createFakeGeminiClient } = await import("@/lib/review/e2e-fake");
+      options.gemini = { client: createFakeGeminiClient() };
+    }
+    const result = await reviewFiles(sources, options);
     if (request.signal.aborted) return new Response(null, { status: 204 });
 
     const { meta, dropped } = result;

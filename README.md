@@ -38,6 +38,17 @@ npm run lint
 npm test
 ```
 
+Playwright E2E tests run against a local development server with a deterministic fake Gemini client:
+
+```sh
+npm run test:e2e
+```
+
+The test runner sets the server-only `E2E_FAKE_GEMINI` flag for its development server and does not
+provide a Gemini API key. The route also requires `NODE_ENV` to be `development`; Next.js replaces
+that condition with `false` in production builds, so setting the flag cannot enable the fake backend
+in a production build. Fake backend code and the E2E directory are excluded from coverage thresholds.
+
 The parser-loader check exercises the linter through Promptfoo without calling Gemini:
 
 ```sh

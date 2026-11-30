@@ -2,6 +2,10 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   /* config options here */
+  distDir:
+    process.env.NODE_ENV === "development" && process.env.E2E_FAKE_GEMINI === "1"
+      ? ".next-e2e"
+      : ".next",
   experimental: {
     agentFeedback: true,
   },
