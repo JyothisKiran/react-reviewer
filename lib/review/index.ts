@@ -11,6 +11,8 @@ export type ReviewInputFile = { path: string; content: string };
 export type ReviewOptions = {
   /** "Describe the change" text from the UI. */
   change?: string;
+  /** Aborts lint-to-model work when the client disconnects. */
+  signal?: AbortSignal;
   /** Findings the linter already reported, so the model doesn't repeat them. */
   linter?: LinterFinding[];
   /** Overrides for tests (fake client, clock). */
@@ -41,7 +43,11 @@ export async function reviewFiles(files: ReviewInputFile[], options: ReviewOptio
   const lintRun = await lintFiles(files, { deadline, now });
   const linterFindings = mergeLinterFindings(lintRun.findings, options.linter ?? []);
   const prompt = buildPrompt({ annotatedDiff, change: options.change, linter: linterFindings });
-  const { review: raw, calls, validationRetries, modelVersion } = await generateReview(prompt, options.gemini, deadline);
+  const { review: raw, calls, validationRetries, modelVersion } = await generateReview(
+    prompt,
+    { ...options.gemini, signal: options.signal },
+    deadline,
+  );
   const { review, dropped } = postprocess(raw, addedLines, linterFindings);
 
   return {

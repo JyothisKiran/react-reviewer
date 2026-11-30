@@ -126,6 +126,7 @@ export function getGeminiClient(): GeminiClient {
 export type GenerateOptions = {
   client?: GeminiClient;
   timeoutMs?: number;
+  signal?: AbortSignal;
   /** Injected in tests so retries don't really wait. */
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
@@ -140,7 +141,16 @@ export type GenerateResult = {
   modelVersion?: string;
 };
 
-type Context = Required<Omit<GenerateOptions, "timeoutMs">> & { deadline: number; system: string; calls: number };
+type Context = {
+  client: GeminiClient;
+  now: () => number;
+  sleep: (ms: number) => Promise<void>;
+  random: () => number;
+  signal?: AbortSignal;
+  deadline: number;
+  system: string;
+  calls: number;
+};
 
 export async function generateReview(
   prompt: BuiltPrompt,
@@ -153,6 +163,7 @@ export async function generateReview(
     now,
     sleep: options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))),
     random: options.random ?? Math.random,
+    signal: options.signal,
     deadline: deadline ?? now() + (options.timeoutMs ?? REVIEW_TIMEOUT_MS),
     system: prompt.system,
     calls: 0,
@@ -177,6 +188,7 @@ export async function generateReview(
 
 async function callWithRetry(ctx: Context, user: string): Promise<GeminiResponse> {
   for (let attempt = 1; ; attempt++) {
+    if (ctx.signal?.aborted) throw ctx.signal.reason ?? new Error("The review was cancelled.");
     const remaining = ctx.deadline - ctx.now();
     if (remaining < MIN_CALL_MS) {
       throw new ReviewError("timeout", `Less than ${MIN_CALL_MS / 1000} s of the review's time budget was left.`);
@@ -190,10 +202,13 @@ async function callWithRetry(ctx: Context, user: string): Promise<GeminiResponse
           systemInstruction: ctx.system,
           responseMimeType: "application/json",
           responseJsonSchema: RESPONSE_SCHEMA,
-          abortSignal: AbortSignal.timeout(remaining),
+          abortSignal: ctx.signal
+            ? AbortSignal.any([ctx.signal, AbortSignal.timeout(remaining)])
+            : AbortSignal.timeout(remaining),
         },
       });
     } catch (error) {
+      if (ctx.signal?.aborted) throw ctx.signal.reason ?? error;
       const failure = classify(error);
       if (!failure.retryable || attempt === MAX_ATTEMPTS) throw failure.error;
       const wait = failure.retryAfterMs ?? backoff(attempt, ctx.random);

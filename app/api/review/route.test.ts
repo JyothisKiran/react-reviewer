@@ -37,13 +37,36 @@ describe("POST /api/review", () => {
     const res = await post({ files: [file], change: "Add a" });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual(result);
-    expect(mockedReview).toHaveBeenCalledWith([file], { change: "Add a" });
+    expect(mockedReview).toHaveBeenCalledWith([file], { change: "Add a", signal: expect.any(AbortSignal) });
   });
 
   it("passes only path and content to the pipeline", async () => {
     mockedReview.mockResolvedValue(result);
     await post({ files: [{ ...file, extra: "x" }] });
-    expect(mockedReview).toHaveBeenCalledWith([file], { change: undefined });
+    expect(mockedReview).toHaveBeenCalledWith([file], { change: undefined, signal: expect.any(AbortSignal) });
+  });
+
+  it("passes request cancellation through and returns quietly when the client aborts", async () => {
+    const controller = new AbortController();
+    let markStarted!: () => void;
+    const started = new Promise<void>((resolve) => { markStarted = resolve; });
+    mockedReview.mockImplementation((_files, options) => new Promise<ReviewResult>((_resolve, reject) => {
+      markStarted();
+      options?.signal?.addEventListener("abort", () => reject(options.signal?.reason), { once: true });
+    }));
+    const request = new Request("http://localhost/api/review", {
+      method: "POST",
+      body: JSON.stringify({ files: [file] }),
+      signal: controller.signal,
+    });
+
+    const responsePromise = POST(request);
+    await started;
+    controller.abort();
+    const response = await responsePromise;
+
+    expect(response.status).toBe(204);
+    expect(mockedReview).toHaveBeenCalledWith([file], { change: undefined, signal: request.signal });
   });
 
   it.each([

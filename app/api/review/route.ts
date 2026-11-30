@@ -55,7 +55,11 @@ const FAILURES: Record<ReviewErrorCode, { status: number; message: (e: ReviewErr
 };
 
 export async function POST(request: Request) {
+  if (request.signal.aborted) return new Response(null, { status: 204 });
+
   const body = await request.json().catch(() => null);
+  if (request.signal.aborted) return new Response(null, { status: 204 });
+
   const files: unknown = body?.files;
   const change: unknown = body?.change;
 
@@ -64,7 +68,9 @@ export async function POST(request: Request) {
 
   const sources = (files as SourceFile[]).map(({ path, content }) => ({ path, content }));
   try {
-    const result = await reviewFiles(sources, { change: change as string | undefined });
+    const result = await reviewFiles(sources, { change: change as string | undefined, signal: request.signal });
+    if (request.signal.aborted) return new Response(null, { status: 204 });
+
     const { meta, dropped } = result;
     console.info(
       `[review] ${sources.length} file(s), ${result.review.findings.length} finding(s) kept, ${dropped.length} dropped ` +
@@ -74,6 +80,8 @@ export async function POST(request: Request) {
     );
     return Response.json(result);
   } catch (error) {
+    if (request.signal.aborted) return new Response(null, { status: 204 });
+
     if (error instanceof ReviewError) {
       // The message holds Gemini's error text, never the request or the key.
       console.error(`[review] ${error.code}: ${error.message}`);
