@@ -1,36 +1,71 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# React Reviewer
 
-## Getting Started
+React Reviewer combines ESLint checks with a Gemini-powered review of React and TypeScript code. Add source files, a folder, or a pasted snippet, optionally describe the change, and get structured findings with severity, evidence, an explanation, and a suggested fix. Linter findings, strengths, assumptions, and an overall readiness assessment are shown with the review.
 
-First, run the development server:
+## Setup
 
-```bash
+You need Node.js, npm, and a Gemini API key.
+
+1. Install dependencies:
+
+   ```sh
+   npm install
+   ```
+
+2. Create `.env.local` in the project root:
+
+   ```dotenv
+   GEMINI_API_KEY=your_gemini_api_key
+   ```
+
+   Keep this key private. `.env.local` is gitignored; the key is read by the server and is not sent to the browser.
+
+## Run locally
+
+```sh
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000). The app accepts up to 30 files and 200,000 characters per review. It skips unsupported files, dependency/build directories, and `package-lock.json`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Tests and evals
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Run the production build, ESLint, and unit/component tests:
 
-## Learn More
+```sh
+npm run build
+npm run lint
+npm test
+```
 
-To learn more about Next.js, take a look at the following resources:
+The parser-loader check exercises the linter through Promptfoo without calling Gemini:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```sh
+npm run test:linter-loader
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The full evaluation set contains 30 cases and uses the real Gemini API. It can consume API quota. From the project root, run:
 
-## Deploy on Vercel
+```sh
+npx promptfoo@latest eval -o evals/results/v2-prompt.json
+node evals/summarize.js evals/results/v2-prompt.json
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+The eval provider reads `GEMINI_API_KEY` from `.env.local`. Use a different output filename for each run to keep earlier results. See [evals/README.md](evals/README.md) for scoring rules, rate-limit guidance, and combining partial runs; results are tracked in [evals/RESULTS.md](evals/RESULTS.md).
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Review pipeline
+
+The review pipeline lives in `lib/review/`:
+
+- `index.ts` orchestrates annotation, linting, prompt construction, Gemini generation, and postprocessing.
+- `annotate.ts` numbers uploaded source lines and records them for evidence checks.
+- `linter.ts` runs ESLint locally with TypeScript, React Hooks, and JSX accessibility rules.
+- `prompt.ts` combines the source, optional change description, project context, linter findings, and Markdown prompt templates.
+- `gemini.ts` calls Gemini with structured JSON output, validates and retries responses, and enforces the review time budget.
+- `schema.ts` defines the Zod review and finding schemas.
+- `postprocess.ts` removes low-confidence, ungrounded, and duplicate findings, then sorts and caps the results.
+- `config.ts` defines the model, prompt version, time budget, and default project context. `constants.ts` and `format.ts` provide client-safe review labels and formatting helpers.
+
+## Privacy
+
+Reviewing sends the selected file paths and contents, plus the optional change description, from your browser to this app's server. The server runs the linter locally, then sends the annotated source and relevant project context and linter findings to Gemini to generate the review. The API key stays server-side, but reviewed code is transmitted to Gemini; do not submit confidential client or company code unless you are authorized to do so.

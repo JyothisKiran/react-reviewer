@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
+import { lintFiles } from "./linter";
 
 vi.mock("@typescript-eslint/parser", () => ({ default: {} }));
 
 describe("lintFiles when the TypeScript parser is unavailable", () => {
   it("returns an explicit diagnostic for every file without linting with a fallback parser", async () => {
-    const { lintFiles } = await import("./linter");
     const result = await lintFiles([
       { path: "src/Example.tsx", content: "const value: any = 1;" },
       { path: "README.md", content: "# Project" },

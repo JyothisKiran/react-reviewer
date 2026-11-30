@@ -48,12 +48,13 @@ Done when:
 - Case 09 passes — evidence: the live check in plain Node and 3/3 in [v2-linter-repeat3-2026-11-27.json](../evals/results/v2-linter-repeat3-2026-11-27.json). The eval finding came from the seeded config value, not the real linter.
 - RESULTS.md is updated — evidence: [evals/RESULTS.md](../evals/RESULTS.md).
 
-Known issue: Under the Promptfoo loader, the default import of `@typescript-eslint/parser` evaluates to `undefined`, so ESLint falls back to Espree. In the evals this produced false `no-unused-vars` findings for imports used only as JSX (cases 07, 20, 23, 28) and parse diagnostics for TypeScript syntax. The app, the dev server and the production build load the parser correctly. The linter-on eval rows are therefore not representative of production.
+The Promptfoo loader issue discovered during v3 was addressed in v3.1 below.
 
-## v3.1: Make parser loading robust (not started)
-- Make parser loading robust under the Promptfoo loader.
-- Add a linter-only check under the Promptfoo loader.
-- Re-run the linter-on evals.
+## v3.1: Make parser loading robust (complete)
+- [lib/review/linter.ts](../lib/review/linter.ts) handles both the parser namespace and its default export, and checks for `parseForESLint` before linting so a missing parser cannot silently fall back to Espree.
+- [evals/linter-loader-check.provider.ts](../evals/linter-loader-check.provider.ts) verifies parser loading under Promptfoo, including JSX-only imports and TypeScript parsing.
+- [promptfoo.linter-loader.yaml](../promptfoo.linter-loader.yaml) and the `test:linter-loader` script in [package.json](../package.json) run that check.
+- [evals/linter-node-check.mjs](../evals/linter-node-check.mjs) checks parser loading in plain Node; [lib/review/linter-unavailable.test.ts](../lib/review/linter-unavailable.test.ts) verifies that an unavailable parser produces explicit diagnostics rather than fallback lint results.
 
 ## v4: Review a GitHub pull request by link
 - Input for a public PR URL. Fetch changed files and patches through the GitHub REST API on the server, with an optional GITHUB_TOKEN for higher rate limits.
