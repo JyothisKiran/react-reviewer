@@ -13,6 +13,8 @@ function severityFor(rule: string): DisplaySeverity {
 
 function diagnosticLabel(reason: LinterDiagnostic["reason"]) {
   switch (reason) {
+    case "parser-unavailable":
+      return "Parser unavailable";
     case "parse-failure":
       return "Parse failure";
     case "unsupported-file-type":

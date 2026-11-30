@@ -1,0 +1,4 @@
+prompts: ["fake-model linter matrix"]
+providers: ["file://evals/linter-matrix.provider.ts"]
+tests:
+  - vars: {}

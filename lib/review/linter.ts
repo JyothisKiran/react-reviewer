@@ -1,9 +1,12 @@
 import { ESLint, type Linter } from "eslint";
-import typescriptParser from "@typescript-eslint/parser";
+import * as typescriptParserNamespace from "@typescript-eslint/parser";
 import typescriptPlugin from "@typescript-eslint/eslint-plugin";
 import jsxA11y from "eslint-plugin-jsx-a11y";
 import reactHooks from "eslint-plugin-react-hooks";
 import type { LinterFinding } from "./prompt";
+
+const typescriptParser = typescriptParserNamespace.default ?? typescriptParserNamespace;
+const typescriptParserLoaded = typeof typescriptParser.parseForESLint === "function";
 
 type ConfigPlugin = NonNullable<NonNullable<Linter.Config["plugins"]>[string]>;
 type LintInputFile = { path: string; content: string };
@@ -12,7 +15,7 @@ type LintOptions = { deadline?: number; now?: () => number };
 export type LinterDiagnostic = {
   file: string;
   status: "could not lint";
-  reason: "unsupported-file-type" | "parse-failure" | "review-deadline";
+  reason: "parser-unavailable" | "unsupported-file-type" | "parse-failure" | "review-deadline";
   message: string;
   line?: number;
   column?: number;
@@ -139,6 +142,13 @@ export async function lintFiles(
   const diagnostics: LinterDiagnostic[] = [];
 
   for (const file of files) {
+    if (!typescriptParserLoaded) {
+      diagnostics.push(
+        couldNotLint(file.path, "parser-unavailable", "linter unavailable: parser not loaded"),
+      );
+      continue;
+    }
+
     if (!SUPPORTED_EXTENSION.test(file.path)) {
       diagnostics.push(
         couldNotLint(file.path, "unsupported-file-type", "unsupported file type."),

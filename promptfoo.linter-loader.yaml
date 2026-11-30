@@ -1,0 +1,4 @@
+prompts: ["local linter parser check"]
+providers: ["file://evals/linter-loader-check.provider.ts"]
+tests:
+  - vars: {}

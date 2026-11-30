@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:linter-loader": "npx --yes promptfoo@0.126.0 eval -c promptfoo.linter-loader.yaml --no-cache"
   },
   "dependencies": {
     "@google/genai": "^3.0.0",

@@ -114,4 +114,18 @@ describe("ReviewResults", () => {
     expect(screen.queryByText("Severity: Error")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "No model findings" })).toBeInTheDocument();
   });
+
+  it("labels an unavailable parser as a linter limitation", () => {
+    const diagnostic: LinterDiagnostic = {
+      file: "src/Component.tsx",
+      status: "could not lint",
+      reason: "parser-unavailable",
+      message: "Could not lint this file: linter unavailable: parser not loaded",
+    };
+
+    render(<ReviewResults result={result([], {}, { diagnostics: [diagnostic] })} files={files} />);
+
+    expect(screen.getByText("Linter limitation · Parser unavailable")).toBeInTheDocument();
+    expect(screen.getByText(diagnostic.message)).toBeInTheDocument();
+  });
 });
