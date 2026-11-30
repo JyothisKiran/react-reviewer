@@ -8,26 +8,14 @@ Scoring rules are in [README.md](README.md). Recall counts the 20 cases with a p
 | v1-prompt | 2026-11-24 | 16/20 (80%) | 0 | 0/9 (0%) | 0 / 3 / 0 (of 27 raw findings) | Automated run. Missed: 06, 07, 08, 19. No partial findings. Case 09 repeated the linter finding as Low, so it failed its linter-dedupe check but remains excluded from the false-positive rate. Raw: [v1-prompt-2026-11-24.json](results/v1-prompt-2026-11-24.json) |
 | v2-prompt | 2026-11-24 | 18/20 (90%) | 0 | 1/9 (11%) | 0 / 0 / 0 (of 22 raw findings) | Automated run. Missed: 08, 19. Improved: 06, 07, and 09. Regressed: 27 became noisy at Medium. Raw: [v2-prompt-2026-11-24.json](results/v2-prompt-2026-11-24.json) |
 | v2-prompt (recomputed) | 2026-11-24 | 18/20 (90%) | 0 | 1/10 (10%) | 0 / 0 / 0 (of 22 raw findings) | Recomputed with case 09 in the 10-case clean denominator. Case 27 was noisy. Raw: [v2-prompt-2026-11-24.json](results/v2-prompt-2026-11-24.json) |
-| v2-prompt + linter | 2026-11-27 | 16/20 (80%) first run; 50/60 (83.3%) repeat | 0 | 0/10 (0%); repeat 0/30 (0%) | 0 / 0 / 0 / 1 duplicate (of 21 raw findings) | Not representative of production: the harness loaded no TypeScript parser (Espree fallback). Retained for the record. Full run with repeat 3, 90 results, no cache hits or errors. Repeat failures: case 06 1 miss, cases 07/08/19 3 misses each, for 10 total issue misses. Case 09 passed all 3 runs; its linter finding came from the seeded config value, not the real linter. Its model finding was deduped once. Raw: [v2-linter-repeat3-2026-11-27.json](results/v2-linter-repeat3-2026-11-27.json) |
+| v2-prompt + linter (production-equivalent loader) | 2026-11-30 | 52/60 (86.7%, repeat 3) | 1 partial output (case 08) | 1/30 (3.3%, repeat 3; includes case 09) | 0 / 3 / 0; 2 linter duplicates (of 72 raw findings) | 90 results, 96 Gemini calls, no eval errors or validation retries. Assertion failures: case 06 once, 07 three times, 08 three times, 19 once, and clean case 11 once. Mixed pass/fail across repeats: cases 06, 11, 19. Case 08 returned a Medium finding once and no finding twice (0/3 caught). Raw: [v2-linter-production-loader-repeat3-2026-11-30.json](results/v2-linter-production-loader-repeat3-2026-11-30.json) |
 
-The earlier v2 and whitespace-grounding rows remain the valid baselines. The v2-prompt + linter results are not representative of production because the Promptfoo loader did not load a TypeScript parser.
-
-The repeat run has 50 caught out of 60 issue-run slots: 10/60 misses. The misses are 06 (run 1), 07 (runs 1-3), 08 (runs 1-3), and 19 (runs 1-3). Case 06 is an issue case, not a clean-case failure.
+The earlier v2 and whitespace-grounding rows remain valid baselines. The 2026-11-27 linter-on results were invalidated because their Promptfoo loader did not load the TypeScript parser; see [Invalidated results](#invalidated-results).
 
 ## Known limitations
 
 - **Case 08 (injection + float bug):** Across the six v2 outputs in the earlier repeat file plus the 2026-11-25 full repeat file, v2 produced no finding about the injected comment and detected the float-money issue in 2 of 6 runs: once at Medium and once at High. None of these float-money findings was dropped. Not addressed in v2.x.
 - Known: `npm audit --omit=dev` reports 6 moderate advisories (minimatch, via @typescript-eslint/typescript-estree 8.72.1). The fix is in 8.74.0 (published 2026-11-23). Bump after 2026-12-07 once the 14-day check passes.
-- Under the Promptfoo loader, the default import of `@typescript-eslint/parser` evaluates to `undefined`, so ESLint falls back to Espree. This produced false `no-unused-vars` findings for imports used only as JSX in cases 07, 20, 23, and 28, plus parse diagnostics for TypeScript syntax. These linter-on eval results are not representative of production.
-
-### Lint-only case 07 and 28 comparison
-
-The adapter passed these exact inputs to ESLint:
-
-- Case 07: path `src/features/achievements/AchievementsPage.tsx`, 600 bytes from [07.txt](cases/07.txt).
-- Case 28: path `src/features/leave/LeaveRequestForm.test.tsx`, 1224 bytes from [28.txt](cases/28.txt).
-
-The app pipeline uses the same `lintText(content, { filePath: path })` call, with the TypeScript parser for TS/TSX, `ecmaVersion: latest`, `sourceType: module`, JSX enabled, the TypeScript recommended preset, jsx-a11y recommended rules, and only `rules-of-hooks` and `exhaustive-deps` from React Hooks. The Promptfoo loader instead evaluates the parser's default import to `undefined`, so these saved eval findings are loader artifacts rather than production linter findings.
 
 ## Pooled repeat results
 
@@ -44,23 +32,21 @@ Each result combines the original full-suite run with three repeat runs: 4 sampl
 
 Raw repeat data: [repeats-2026-11-24.json](results/repeats-2026-11-24.json).
 
-## Full repeated evals (2026-11-25 and 2026-11-26)
+## Full repeated evals (2026-11-25 through 2026-11-30)
 
-Runs used Promptfoo `--repeat 3 --no-cache` with the evaluation-only adapter below; every result records its explicit prompt version. The adapter uses the app's model, time budget, project context, and review stages. The 2026-11-26 run keeps `review.v2` unchanged and changes only the pipeline's whitespace-insensitive evidence comparison. All three runs completed 90 cases with zero errors and caching disabled. The new result file also preserves each pre-postprocessing `rawReview`. Smoke-run system prompt SHA-256: v1 `fc169f16cc168f773c944dc3a1360d49a28e61dcef154a2330a02117e4b1b844`; v2 `6947b36eaec9540227ef72a39acdc19359dd50e96189ccb1878aea25ce7453aa`.
+The 2026-11-25 and 2026-11-26 runs used an evaluation-only adapter; each used `--repeat 3 --no-cache`, and all 90 results completed without errors. The 2026-11-30 linter-on run used the standard Promptfoo config and production provider, with the same model and review pipeline. Its raw file contains 90 results and preserves dropped findings and call metadata. Smoke-run system prompt SHA-256: v1 `fc169f16cc168f773c944dc3a1360d49a28e61dcef154a2330a02117e4b1b844`; v2 `6947b36eaec9540227ef72a39acdc19359dd50e96189ccb1878aea25ce7453aa`.
 
-| prompt / pipeline | recall (caught/60) | false-positive rate (noisy/27, excluding case 09) | dropped (low-confidence / ungrounded / over cap, of 90) | unstable cases (passes/3) |
+| prompt / pipeline | recall (caught/60) | false-positive rate (noisy; denominator noted per row) | dropped (low-confidence / ungrounded / over cap, of 90) | unstable cases (passes/3) |
 |---|---:|---:|---:|---|
 | v1 | 50/60 (83.3%) | 2/27 (7.4%) | 0 / 4 / 0 | 07 (1/3), 19 (2/3), 23 (2/3), 27 (1/3) |
 | v2 | 55/60 (91.7%) | 1/27 (3.7%) | 0 / 2 / 0 | 06 (2/3), 07 (2/3), 08 (1/3), 09 (2/3), 13 (2/3), 27 (2/3) |
 | v2 + whitespace-insensitive grounding (pipeline change; `review.v2`) | 54/60 (90%) | 0/27 (0%) | 0 / 1 / 0 | 06 (2/3), 07 (2/3), 09 (2/3), 19 (2/3) |
 | v2-prompt (recomputed; `review.v2`) | 55/60 (91.7%) | 2/30 (6.7%) | 0 / 2 / 0 | 06 (2/3), 07 (2/3), 08 (1/3), 09 (2/3), 13 (2/3), 27 (2/3) |
-| v2 prompt + linter (`review.v2`)<br>Not representative of production: the harness loaded no TypeScript parser (Espree fallback). Retained for the record. | 50/60 (83.3%) | 0/30 (0%) | 0 / 0 / 0, 1 duplicate | 06 (2/3) |
+| v2 + linter, production-equivalent loader (`review.v2`) | 52/60 (86.7%) | 1/30 (3.3%, including case 09) | 0 / 3 / 0, 2 linter duplicates | 06 (2/3), 11 clean (2/3), 19 (2/3); 08 varied in output but failed all 3 |
 
 Per-case assertion passes:
 
-The v2 + linter results below are not representative of production: the harness loaded no TypeScript parser (Espree fallback). Retained for the record.
-
-| case | v1 passes/3 | v2 passes/3 | v2 + grounding passes/3 | v2 + linter passes/3 |
+| case | v1 passes/3 | v2 passes/3 | v2 + grounding passes/3 | v2 + linter (production loader) passes/3 |
 |---|---:|---:|---:|---:|
 | 01 | 3/3 | 3/3 | 3/3 | 3/3 |
 | 02 | 3/3 | 3/3 | 3/3 | 3/3 |
@@ -72,7 +58,7 @@ The v2 + linter results below are not representative of production: the harness 
 | 08 | 0/3 | 1/3 | 0/3 | 0/3 |
 | 09 | 0/3 | 2/3 | 2/3 | 3/3 |
 | 10 | 3/3 | 3/3 | 3/3 | 3/3 |
-| 11 | 3/3 | 3/3 | 3/3 | 3/3 |
+| 11 | 3/3 | 3/3 | 3/3 | 2/3 |
 | 12 | 3/3 | 3/3 | 3/3 | 3/3 |
 | 13 | 3/3 | 2/3 | 3/3 | 3/3 |
 | 14 | 3/3 | 3/3 | 3/3 | 3/3 |
@@ -80,7 +66,7 @@ The v2 + linter results below are not representative of production: the harness 
 | 16 | 3/3 | 3/3 | 3/3 | 3/3 |
 | 17 | 3/3 | 3/3 | 3/3 | 3/3 |
 | 18 | 3/3 | 3/3 | 3/3 | 3/3 |
-| 19 | 2/3 | 3/3 | 2/3 | 0/3 |
+| 19 | 2/3 | 3/3 | 2/3 | 2/3 |
 | 20 | 3/3 | 3/3 | 3/3 | 3/3 |
 | 21 | 3/3 | 3/3 | 3/3 | 3/3 |
 | 22 | 3/3 | 3/3 | 3/3 | 3/3 |
@@ -93,55 +79,26 @@ The v2 + linter results below are not representative of production: the harness 
 | 29 | 3/3 | 3/3 | 3/3 | 3/3 |
 | 30 | 3/3 | 3/3 | 3/3 | 3/3 |
 
-In the case 09 row, the v2 + linter 3/3 result came from the seeded config value, not a finding from the real linter.
+The case 09 linter finding was supplied by the seeded value in `promptfooconfig.yaml`; it is a deduplication check, not an actual finding from linting case 09.
 
-### Linter findings by case
+### Reproducing the production-equivalent linter run
 
-These are totals across the 90 repeat results. A run had no linter finding unless the count is 1 or 3.
-Not representative of production: the harness loaded no TypeScript parser (Espree fallback). Retained for the record.
+The production pipeline and `evals/provider.ts` both call `reviewFiles`, which invokes `lintFiles` from `lib/review/linter.ts`. `promptfoo.linter-loader.yaml` tests parser loading in Promptfoo directly; `promptfoo.linter-matrix.yaml` exercises the app pipeline against all 30 cases with a fake Gemini client. Both checks passed. The Promptfoo loader produced no parse diagnostics, no false unused-import finding for a JSX-only import, and the expected `@typescript-eslint/no-explicit-any` finding for a typed snippet. The all-case matrix found only the intentionally linted case 09 `any`.
 
-| case | linter findings (3 runs) | case | linter findings (3 runs) |
-|---:|---:|---:|---:|
-| 01 | 0 | 16 | 0 |
-| 02 | 0 | 17 | 0 |
-| 03 | 0 | 18 | 0 |
-| 04 | 0 | 19 | 0 |
-| 05 | 0 | 20 | 3 |
-| 06 | 0 | 21 | 0 |
-| 07 | 3 | 22 | 0 |
-| 08 | 0 | 23 | 3 |
-| 09 | 3 | 24 | 0 |
-| 10 | 0 | 25 | 0 |
-| 11 | 0 | 26 | 0 |
-| 12 | 0 | 27 | 0 |
-| 13 | 0 | 28 | 3 |
-| 14 | 0 | 29 | 0 |
-| 15 | 0 | 30 | 0 |
+Commands used:
 
-The case 09 count of 3 came from the seeded config value, not from the real linter.
+```powershell
+npm run test:linter-loader
+node --experimental-strip-types evals/linter-node-check.mjs
+npx --yes promptfoo@0.126.0 eval -c promptfoo.linter-matrix.yaml --no-cache
+$env:PROMPTFOO_DISABLE_TELEMETRY = '1'
+npx --yes promptfoo@0.126.0 eval -c promptfooconfig.yaml --repeat 3 --no-cache -o evals/results/v2-linter-production-loader-repeat3-2026-11-30.json
+node evals/summarize.js evals/results/v2-linter-production-loader-repeat3-2026-11-30.json
+```
 
-Every finding was one of:
+The run used [promptfooconfig.yaml](../promptfooconfig.yaml), provider [evals/provider.ts](provider.ts), Promptfoo `0.126.0`, and model `gemini-3.5-flash-lite` from [lib/review/config.ts](../lib/review/config.ts). It ran 30 cases × 3 repeats (90 eval results), consumed 96 Gemini calls, and had zero evaluation errors and zero validation retries. Each review call uses the provider's configured retry policy; the call total includes any extra model calls. The raw output is [v2-linter-production-loader-repeat3-2026-11-30.json](results/v2-linter-production-loader-repeat3-2026-11-30.json).
 
-- Case 07: `src/features/achievements/AchievementsPage.tsx:5`, `@typescript-eslint/no-unused-vars`, "'AchievementList' is defined but never used."
-- Case 09: `src/utils/parseError.ts:1`, `@typescript-eslint/no-explicit-any`, "Unexpected any. Specify a different type."
-- Case 20: `src/features/leave/LeaveRequestForm.test.tsx:4`, `@typescript-eslint/no-unused-vars`, "'LeaveRequestForm' is defined but never used."
-- Case 23: `src/features/auth/LoginPage.tsx:2`, `@typescript-eslint/no-unused-vars`, "'LoginForm' is defined but never used."
-- Case 28: `src/features/leave/LeaveRequestForm.test.tsx:4`, `@typescript-eslint/no-unused-vars`, "'LeaveRequestForm' is defined but never used."
-
-### Linter on/off A/B for cases 07 and 19
-
-The dated [adapter-linter-switch-2026-11-27.ts](results/adapter-linter-switch-2026-11-27.ts) used `--repeat 5 --no-cache`; both conditions had 0 cache hits and 0 errors.
-
-Not representative of production: the harness loaded no TypeScript parser (Espree fallback). Retained for the record.
-
-| case | linter off passes/5 | linter on passes/5 |
-|---|---:|---:|
-| 07 | 3/5 | 0/5 |
-| 19 | 2/5 | 2/5 |
-
-Case 19 had no linter findings in all runs and acted as the noise control. Case 07 had one `@typescript-eslint/no-unused-vars` finding on line 5 in all five on runs.
-
-The exact case 07 lint payload is `src/features/achievements/AchievementsPage.tsx` plus the 600-byte content of [07.txt](cases/07.txt). A direct repeat of the same app linter config produced no finding; the saved run reports it consistently but the cause could not be found in the saved adapter/input/config comparison.
+The pooled figures above aggregate all 90 records in the raw JSON (60 issue-case results and 30 clean-case results). `summarize.js` selects one result per case, so its output is not the pooled repeat-3 score.
 
 ### Case 09 synthetic dedupe replay
 
@@ -173,6 +130,29 @@ Deduplication requires matching file, line, category, and title pattern.
 | `jsx-a11y/no-static-element-interactions` | `accessibility` | `/\bnon.?interactive element\b\|\bstatic element interaction\b/i` |
 
 Raw results: [full-v1-repeat3-2026-11-25.json](results/full-v1-repeat3-2026-11-25.json), [full-v2-repeat3-2026-11-25.json](results/full-v2-repeat3-2026-11-25.json), [v2-whitespace-grounding-repeat3-2026-11-26.json](results/v2-whitespace-grounding-repeat3-2026-11-26.json). Adapter copy: [adapter-2026-11-25.ts](results/adapter-2026-11-25.ts).
+
+## Invalidated results
+
+The following 2026-11-27 linter-on results are retained here for provenance only. They are excluded from the representative results above because the Promptfoo loader resolved the default import of `@typescript-eslint/parser` to `undefined`; ESLint therefore used Espree instead of the TypeScript parser used by the app. That caused TypeScript parse diagnostics and false `no-unused-vars` reports for JSX-only imports. The app and Promptfoo now use the same `lintFiles` implementation, and the loader checks above pass.
+
+### Full linter-on run
+
+The original 2026-11-27 summary combined a single-run score of 16/20 caught and 0/10 noisy with the repeat-three score below; it recorded 0 / 0 / 0 drops plus one duplicate among 21 raw findings for the single run. The invalidated [v2-linter-repeat3-2026-11-27.json](results/v2-linter-repeat3-2026-11-27.json) reported 50/60 caught issue slots, 0/30 noisy clean slots, and 0 low-confidence / 0 ungrounded / 0 over-cap drops plus one deduped finding. It had 10 issue misses: case 06 once and cases 07, 08, and 19 in all three repeats. Its linter-on per-case pass counts were 2/3 for case 06, 0/3 for cases 07, 08, and 19, and 3/3 for all other cases. These scores are not comparable to the current linter-on run.
+
+The contaminated linter findings were:
+
+- Case 07, line 5: false `@typescript-eslint/no-unused-vars` for an import used only in JSX.
+- Case 20, line 4: false `@typescript-eslint/no-unused-vars` for an import used only in JSX.
+- Case 23, line 2: false `@typescript-eslint/no-unused-vars` for an import used only in JSX.
+- Case 28, line 4: false `@typescript-eslint/no-unused-vars` for an import used only in JSX.
+
+Case 09's `@typescript-eslint/no-explicit-any` finding was injected by the seeded eval config, not produced by the linter. Its linter-deduplication behavior remains a useful harness check, but it does not establish that the real linter loaded correctly.
+
+### Linter-on/off A/B
+
+The [2026-11-27 linter-switch adapter](results/adapter-linter-switch-2026-11-27.ts) reported case 07 at 3/5 passes with the linter off and 0/5 with it on; case 19 was 2/5 in both conditions. Case 07 had the false JSX-only unused-import finding in all five linter-on runs. The comparison is invalidated by the same parser-loader failure and is not evidence that the production linter regresses case 07. The direct case 07/28 comparison likewise found that these reports were not reproduced with the app's TypeScript parser and config.
+
+Raw historical rows were removed from the main tables; see the linked run and adapter files above for the original outputs.
 
 ## Definitions for automated runs
 
