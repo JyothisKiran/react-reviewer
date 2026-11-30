@@ -85,6 +85,8 @@ The case 09 linter finding was supplied by the seeded value in `promptfooconfig.
 
 The production pipeline and `evals/provider.ts` both call `reviewFiles`, which invokes `lintFiles` from `lib/review/linter.ts`. `promptfoo.linter-loader.yaml` tests parser loading in Promptfoo directly; `promptfoo.linter-matrix.yaml` exercises the app pipeline against all 30 cases with a fake Gemini client. Both checks passed. The Promptfoo loader produced no parse diagnostics, no false unused-import finding for a JSX-only import, and the expected `@typescript-eslint/no-explicit-any` finding for a typed snippet. The all-case matrix found only the intentionally linted case 09 `any`.
 
+The recorded Gemini eval run above predates the `@typescript-eslint` 8.74.0 bump. The linter-on fake-model 30-case matrix was run before and after that bump and produced identical findings and diagnostics, including case 09's `any` finding.
+
 Commands used:
 
 ```powershell

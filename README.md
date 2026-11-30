@@ -53,6 +53,10 @@ node evals/summarize.js evals/results/v2-prompt.json
 
 The eval provider reads `GEMINI_API_KEY` from `.env.local`. Use a different output filename for each run to keep earlier results. See [evals/README.md](evals/README.md) for scoring rules, rate-limit guidance, and combining partial runs; results are tracked in [evals/RESULTS.md](evals/RESULTS.md).
 
+## Security / known advisories
+
+`package.json` overrides `postcss-selector-parser` to 6.1.5 for `@tailwindcss/typography`, which currently pins the vulnerable 6.0.10 release (GHSA-rj75-hqrm-r3gf). Remove the override once `@tailwindcss/typography` updates its parser dependency to 6.1.5 or later. As of 2026-11-30, both `npm audit` and `npm audit --omit=dev` report no open advisories.
+
 ## Review pipeline
 
 The review pipeline lives in `lib/review/`:
