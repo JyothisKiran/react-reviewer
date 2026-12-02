@@ -10,7 +10,7 @@
 - postcss-selector-parser override (Change 2) + README "Security" section + evals/RESULTS.md note
 
 ## Next (in order, stop after each)
-- [ ] E2E UI flows: snippet, upload, severity filter, copy Markdown, API error, cancel (prove abort), oversized folder, cancel+resubmit
+- [x] E2E UI flows: snippet, upload, severity filter, copy Markdown, API error, cancel (prove abort), oversized folder, cancel+resubmit
 - [ ] axe checks (empty + results states) + keyboard-only flow
 - [ ] E2E job in ci.yml (chromium only, no secrets, permissions: contents: read, report artifact on failure)
 

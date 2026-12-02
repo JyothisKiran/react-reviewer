@@ -1,8 +1,15 @@
 import type { GeminiClient } from "./gemini";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { writeFileSync } from "node:fs";
 
 const FAKE_BACKEND_MARKER = "REACT_REVIEWER_E2E_FAKE_BACKEND_6DF3981A";
 const ERROR_FIXTURE = "__e2e_error__.tsx";
-const HOLD_FIXTURE = "__e2e_hold__.tsx";
+const HOLD_FIXTURES = {
+  "__e2e_hold__.tsx": "hold",
+  "__e2e_hold_cancel__.tsx": "cancel",
+  "__e2e_hold_resubmit__.tsx": "resubmit",
+} as const;
 
 export function createFakeGeminiClient(): GeminiClient {
   return {
@@ -15,8 +22,9 @@ export function createFakeGeminiClient(): GeminiClient {
           throw error;
         }
 
-        if (prompt.includes(`### ${HOLD_FIXTURE}`)) {
-          await waitForAbort(params.config?.abortSignal);
+        const holdFixture = Object.keys(HOLD_FIXTURES).find((fixture) => prompt.includes(`### ${fixture}`));
+        if (holdFixture) {
+          await waitForAbort(params.config?.abortSignal, HOLD_FIXTURES[holdFixture as keyof typeof HOLD_FIXTURES]);
         }
 
         const { file, line, evidence } = firstAddedLine(prompt);
@@ -63,7 +71,7 @@ function firstAddedLine(prompt: string) {
   throw new Error("The E2E fake Gemini backend could not find a non-empty source line.");
 }
 
-function waitForAbort(signal?: AbortSignal): Promise<never> {
+function waitForAbort(signal: AbortSignal | undefined, fixture: string): Promise<never> {
   return new Promise((_, reject) => {
     if (!signal) {
       reject(new Error("The E2E fake Gemini backend requires an abort signal."));
@@ -71,6 +79,7 @@ function waitForAbort(signal?: AbortSignal): Promise<never> {
     }
 
     const rejectOnAbort = () => {
+      writeFileSync(join(tmpdir(), `react-reviewer-e2e-${fixture}.abort`), "aborted");
       reject(signal.reason ?? new DOMException("The review was cancelled.", "AbortError"));
     };
     if (signal.aborted) {
