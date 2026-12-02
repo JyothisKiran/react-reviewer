@@ -9,6 +9,7 @@ const HOLD_FIXTURES = {
   "__e2e_hold__.tsx": "hold",
   "__e2e_hold_cancel__.tsx": "cancel",
   "__e2e_hold_resubmit__.tsx": "resubmit",
+  "__e2e_hold_keyboard__.tsx": "keyboard",
 } as const;
 
 export function createFakeGeminiClient(): GeminiClient {
@@ -78,6 +79,7 @@ function waitForAbort(signal: AbortSignal | undefined, fixture: string): Promise
       return;
     }
 
+    writeFileSync(join(tmpdir(), `react-reviewer-e2e-${fixture}.started`), "started");
     const rejectOnAbort = () => {
       writeFileSync(join(tmpdir(), `react-reviewer-e2e-${fixture}.abort`), "aborted");
       reject(signal.reason ?? new DOMException("The review was cancelled.", "AbortError"));
