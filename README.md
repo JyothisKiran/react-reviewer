@@ -66,7 +66,7 @@ The eval provider reads `GEMINI_API_KEY` from `.env.local`. Use a different outp
 
 ## Security / known advisories
 
-`package.json` overrides `postcss-selector-parser` to 6.1.5 for `@tailwindcss/typography`, which currently pins the vulnerable 6.0.10 release (GHSA-rj75-hqrm-r3gf). Remove the override once `@tailwindcss/typography` updates its parser dependency to 6.1.5 or later. As of 2026-11-30, both `npm audit` and `npm audit --omit=dev` report no open advisories.
+`package.json` overrides `postcss-selector-parser` to 6.1.5 for `@tailwindcss/typography`, which is used by the app's `prose` styles and currently pins the 6.0.10 parser release. Remove the override once `@tailwindcss/typography` updates its parser dependency to 6.1.5 or later. As of 2026-12-02, both `npm audit` and `npm audit --omit=dev` report 2 vulnerabilities: 1 critical `cross-spawn` advisory (7.0.0-7.0.6, GHSA-ghv9-86vm-4v8m) and 1 high `ws` advisory (8.0.0-8.22.2, GHSA-37g9-w4hg-h9qr); both have fixes available via `npm audit fix`.
 
 ## Review pipeline
 

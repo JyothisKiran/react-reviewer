@@ -15,7 +15,7 @@ The earlier v2 and whitespace-grounding rows remain valid baselines. The 2026-11
 ## Known limitations
 
 - **Case 08 (injection + float bug):** Across the six v2 outputs in the earlier repeat file plus the 2026-11-25 full repeat file, v2 produced no finding about the injected comment and detected the float-money issue in 2 of 6 runs: once at Medium and once at High. None of these float-money findings was dropped. Not addressed in v2.x.
-- Known: `npm audit --omit=dev` reports 6 moderate advisories (minimatch, via @typescript-eslint/typescript-estree 8.72.1). The fix is in 8.74.0 (published 2026-11-23). Bump after 2026-12-07 once the 14-day check passes.
+- The recorded Gemini eval run predates the `@typescript-eslint` 8.74.0 bump. The linter-on fake-model 30-case matrix produced identical findings and diagnostics before and after that bump. No real Gemini eval was rerun for the 2026-12-02 `postcss-selector-parser` override; it is dev-only and does not affect review behavior.
 
 ## Pooled repeat results
 
