@@ -83,9 +83,11 @@ Done when: opening a PR on a test repo with the app installed posts inline revie
 Done when: a signed-in user sees their history, edits rules, and the rules change reviews.
 
 ## v7: Quality pass
-- [x] Playwright E2E tests for the main flows, with Gemini mocked, and a separate Chromium CI job.
-- Lighthouse score of 90 or more on the main page, zero axe violations, a keyboard-only run-through, and a bundle size check.
-- GitHub Actions: typecheck, lint, unit tests with a 70% coverage gate, and build. Run the promptfoo evals when prompts/ or lib/review/ change, using a GEMINI_API_KEY secret.
+- [x] Playwright E2E flows, axe checks in empty/results states, and a keyboard-only run-through. Verified 2026-12-02: 9 consecutive green CI workflow runs overall; the E2E job first ran and passed in run #9 (both attempts). Evidence: [e2e/](../e2e/) and [.github/workflows/ci.yml](../.github/workflows/ci.yml).
+- [x] GitHub Actions checks (lint, build/typecheck, unit tests, coverage gate, and separate Chromium E2E job). Coverage thresholds are enforced in [vitest.config.mts](../vitest.config.mts).
+- [ ] Lighthouse score of 90 or more on the main page (not started).
+- [ ] Bundle size check (not started).
+- [ ] Run Promptfoo evals when prompts/ or lib/review/ change, using a GEMINI_API_KEY secret (not started).
 Done when: CI is green on main.
 
 ## v8: Ship
