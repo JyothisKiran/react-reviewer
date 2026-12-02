@@ -50,7 +50,7 @@ export function ReviewResults({ result, files }: Props) {
         <ModelText className="mt-2">{review.summary}</ModelText>
         <ul aria-label="Findings by severity" className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
           {SEVERITIES.map((s) => (
-            <li key={s} className={`flex items-center gap-1.5 text-sm ${counts[s] ? "" : "opacity-60"}`}>
+            <li key={s} className="flex items-center gap-1.5 text-sm text-ink">
               <SeverityBadge severity={s} />
               <span>{counts[s]}</span>
             </li>

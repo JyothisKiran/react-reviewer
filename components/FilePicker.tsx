@@ -96,7 +96,7 @@ export function FilePicker({ files, onAdd, onRemove, onClear, disabled }: Props)
               <span className="truncate font-mono text-sm" title={f.path}>{f.path}</span>
               <button type="button" onClick={() => onRemove(f.path)} disabled={disabled}
                 aria-label={`Remove ${f.path}`}
-                className="shrink-0 text-sm text-ink/60 hover:text-ink disabled:opacity-50">
+                className="shrink-0 text-sm text-ink">
                 Remove
               </button>
             </li>
