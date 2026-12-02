@@ -83,7 +83,7 @@ Done when: opening a PR on a test repo with the app installed posts inline revie
 Done when: a signed-in user sees their history, edits rules, and the rules change reviews.
 
 ## v7: Quality pass
-- [x] Playwright E2E tests for the main flows, with Gemini mocked.
+- [x] Playwright E2E tests for the main flows, with Gemini mocked, and a separate Chromium CI job.
 - Lighthouse score of 90 or more on the main page, zero axe violations, a keyboard-only run-through, and a bundle size check.
 - GitHub Actions: typecheck, lint, unit tests with a 70% coverage gate, and build. Run the promptfoo evals when prompts/ or lib/review/ change, using a GEMINI_API_KEY secret.
 Done when: CI is green on main.

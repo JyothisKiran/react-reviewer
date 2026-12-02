@@ -12,7 +12,7 @@
 ## Next (in order, stop after each)
 - [x] E2E UI flows: snippet, upload, severity filter, copy Markdown, API error, cancel (prove abort), oversized folder, cancel+resubmit
 - [ ] axe checks (empty + results states) + keyboard-only flow
-- [ ] E2E job in ci.yml (chromium only, no secrets, permissions: contents: read, report artifact on failure)
+- [x] E2E job in ci.yml (chromium only, no secrets, permissions: contents: read, report artifact on failure)
 
 ## Rules
 - No timer sleeps in E2E; use getByRole/getByLabel
