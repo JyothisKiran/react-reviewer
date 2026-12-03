@@ -1,34 +1,84 @@
 import { MAX_CHANGE_CHARS, MAX_FILES, MAX_TOTAL_CHARS, totalChars, type SourceFile } from "@/lib/files";
 import { ReviewError, reviewFiles, type ReviewErrorCode } from "@/lib/review";
+import { getClientIp, reviewRateLimiter } from "@/lib/review/rate-limit";
 
 // Must stay above REVIEW_TIMEOUT_MS in lib/review/config.ts, which bounds every Gemini
 // call, retry and wait. route.test.ts checks this.
 export const maxDuration = 120;
+export const MAX_REQUEST_BODY_BYTES = 1.5 * 1024 * 1024;
+const RATE_LIMIT_MESSAGE = "Too many review requests. Please wait before trying again.";
+const INVALID_JSON_MESSAGE = "The request body must be valid JSON.";
+const OVERSIZED_BODY_MESSAGE = "The request body is too large. Keep the review within the 200,000-character file-content limit.";
 
-function checkFiles(files: unknown): string | null {
-  if (!Array.isArray(files) || files.length === 0) return "Add at least one file to review.";
-  if (files.length > MAX_FILES) return `You can review up to ${MAX_FILES} files at a time.`;
+type InputProblem = { status: 400 | 413; error: string };
+
+function checkFiles(files: unknown): InputProblem | null {
+  if (!Array.isArray(files) || files.length === 0) return { status: 400, error: "Add at least one file to review." };
+  if (files.length > MAX_FILES) return { status: 400, error: `You can review up to ${MAX_FILES} files at a time.` };
   const readable = files.every((f) => typeof f?.path === "string" && typeof f?.content === "string");
-  if (!readable) return "Some files couldn't be read. Remove them and try again.";
+  if (!readable) return { status: 400, error: "Some files couldn't be read. Remove them and try again." };
   if (totalChars(files) > MAX_TOTAL_CHARS) {
-    return "These files are too large to review together. Remove a few and try again.";
+    return { status: 413, error: "These files are too large to review together. Remove a few and try again." };
   }
   return null;
 }
 
-function checkChange(change: unknown): string | null {
+function checkChange(change: unknown): InputProblem | null {
   if (change === undefined || change === null) return null;
-  if (typeof change !== "string") return "The change description couldn't be read. Clear it and try again.";
+  if (typeof change !== "string") {
+    return { status: 400, error: "The change description couldn't be read. Clear it and try again." };
+  }
   if (change.length > MAX_CHANGE_CHARS) {
-    return `Shorten the change description to ${MAX_CHANGE_CHARS.toLocaleString("en")} characters or fewer.`;
+    return {
+      status: 400,
+      error: `Shorten the change description to ${MAX_CHANGE_CHARS.toLocaleString("en")} characters or fewer.`,
+    };
   }
   return null;
+}
+
+type JsonBodyResult = { ok: true; value: unknown } | { ok: false; status: 400 | 413; error: string };
+
+async function readJsonBody(request: Request): Promise<JsonBodyResult> {
+  const contentLength = request.headers.get("content-length");
+  if (contentLength && /^\d+$/.test(contentLength) && Number(contentLength) > MAX_REQUEST_BODY_BYTES) {
+    return { ok: false, status: 413, error: OVERSIZED_BODY_MESSAGE };
+  }
+
+  if (!request.body) return { ok: false, status: 400, error: INVALID_JSON_MESSAGE };
+
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let bytesRead = 0;
+  let text = "";
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytesRead += value.byteLength;
+      if (bytesRead > MAX_REQUEST_BODY_BYTES) {
+        return { ok: false, status: 413, error: OVERSIZED_BODY_MESSAGE };
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    text += decoder.decode();
+    return { ok: true, value: JSON.parse(text) as unknown };
+  } catch {
+    return { ok: false, status: 400, error: INVALID_JSON_MESSAGE };
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+function isE2EDevServer() {
+  return process.env.NODE_ENV === "development" && process.env.E2E_FAKE_GEMINI === "1";
 }
 
 const FAILURES: Record<ReviewErrorCode, { status: number; message: (e: ReviewError) => string }> = {
   "missing-api-key": {
     status: 500,
-    message: () => "The server has no Gemini API key. Add GEMINI_API_KEY to .env.local, restart the server, then try again.",
+    message: () => "The server has no Gemini API key configured. Set GEMINI_API_KEY in the host environment, then try again.",
   },
   "quota-exhausted": {
     status: 429,
@@ -44,7 +94,7 @@ const FAILURES: Record<ReviewErrorCode, { status: number; message: (e: ReviewErr
     status: 502,
     message: (e) =>
       e.status === 401 || e.status === 403
-        ? "Gemini rejected the API key. Check GEMINI_API_KEY in .env.local, restart the server, then try again."
+        ? "Gemini rejected the API key. Check GEMINI_API_KEY in the host environment, then try again."
         : "Gemini rejected the request. Check the server terminal for details.",
   },
   "invalid-output": {
@@ -55,30 +105,60 @@ const FAILURES: Record<ReviewErrorCode, { status: number; message: (e: ReviewErr
 };
 
 export async function POST(request: Request) {
-  const body = await request.json().catch(() => null);
-  const files: unknown = body?.files;
-  const change: unknown = body?.change;
+  if (request.signal.aborted) return new Response(null, { status: 204 });
+
+  const e2eDevServer = isE2EDevServer();
+  if (!e2eDevServer) {
+    const limit = reviewRateLimiter.consume(getClientIp(request));
+    if (!limit.allowed) {
+      return Response.json(
+        { error: RATE_LIMIT_MESSAGE },
+        { status: 429, headers: { "Retry-After": String(Math.max(1, Math.ceil(limit.retryAfterSeconds))) } },
+      );
+    }
+  }
+
+  const bodyResult = await readJsonBody(request);
+  if (request.signal.aborted) return new Response(null, { status: 204 });
+  if (!bodyResult.ok) return Response.json({ error: bodyResult.error }, { status: bodyResult.status });
+
+  const body = bodyResult.value;
+  const files: unknown = body && typeof body === "object" && "files" in body ? body.files : undefined;
+  const change: unknown = body && typeof body === "object" && "change" in body ? body.change : undefined;
 
   const problem = checkFiles(files) ?? checkChange(change);
-  if (problem) return Response.json({ error: problem }, { status: 400 });
+  if (problem) return Response.json({ error: problem.error }, { status: problem.status });
 
   const sources = (files as SourceFile[]).map(({ path, content }) => ({ path, content }));
   try {
-    const result = await reviewFiles(sources, { change: change as string | undefined });
+    const options: Parameters<typeof reviewFiles>[1] = {
+      change: change as string | undefined,
+      signal: request.signal,
+    };
+    if (e2eDevServer) {
+      const { createFakeGeminiClient } = await import("@/lib/review/e2e-fake");
+      options.gemini = { client: createFakeGeminiClient() };
+    }
+    const result = await reviewFiles(sources, options);
+    if (request.signal.aborted) return new Response(null, { status: 204 });
+
     const { meta, dropped } = result;
     console.info(
       `[review] ${sources.length} file(s), ${result.review.findings.length} finding(s) kept, ${dropped.length} dropped ` +
-        `(${dropped.map((d) => d.reason).join(", ") || "none"}), ${meta.calls} call(s), ${meta.latencyMs} ms, ${meta.modelVersion ?? meta.model}`,
+        `(${dropped.map((d) => d.reason).join(", ") || "none"}), ${result.linter.findings.length} linter finding(s), ` +
+        `${result.linter.diagnostics.length} lint diagnostic(s), ${meta.lintLatencyMs} ms lint, ` +
+        `${meta.calls} call(s), ${meta.latencyMs} ms, ${meta.modelVersion ?? meta.model}`,
     );
     return Response.json(result);
   } catch (error) {
+    if (request.signal.aborted) return new Response(null, { status: 204 });
+
     if (error instanceof ReviewError) {
-      // The message holds Gemini's error text, never the request or the key.
-      console.error(`[review] ${error.code}: ${error.message}`);
+      console.error(`[review] ${error.code}`);
       const failure = FAILURES[error.code];
       return Response.json({ error: failure.message(error) }, { status: failure.status });
     }
-    console.error("[review] unexpected error:", error instanceof Error ? (error.stack ?? error.message) : error);
+    console.error("[review] unexpected error");
     return Response.json({ error: "Something went wrong on the server. Check the server terminal, then try again." }, { status: 500 });
   }
 }

@@ -76,6 +76,17 @@ describe("generateReview", () => {
     expect(requests[0].config.abortSignal).toBeInstanceOf(AbortSignal);
   });
 
+  it("aborts an active model request when the review signal is cancelled", async () => {
+    const controller = new AbortController();
+    const { options, requests } = setup([ok()]);
+
+    await generateReview(prompt, { ...options, signal: controller.signal });
+    const requestSignal = requests[0].config.abortSignal as AbortSignal;
+    controller.abort();
+
+    expect(requestSignal.aborted).toBe(true);
+  });
+
   describe("validation retry", () => {
     it("asks again once, with the validation error in the prompt", async () => {
       const badFinding = { ...validReview, findings: [{ file: "a.ts", line: 1, confidence: 1.5 }] };

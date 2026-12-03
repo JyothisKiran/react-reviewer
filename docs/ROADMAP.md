@@ -35,14 +35,26 @@ Done when: build, lint and tests pass; the app shows cards for a real review; RE
 - Create prompts/review.v2.md with targeted changes (keep v1), run the evals, and add a row to RESULTS.md. Repeat at most 3 times.
 - Don't overfit: never quote or describe specific eval cases in the prompt.
 - The app uses the best-scoring version.
-Done when: RESULTS.md has a row per prompt version and the app uses the best one.
+- Done when: RESULTS.md has a row per prompt version and the app uses the best one.
+- Complete: review.v2 is active and the v1/v2 results are recorded in [evals/RESULTS.md](../evals/RESULTS.md).
 
-## v3: Linter layer
+## v3: Linter layer (complete)
 - Run ESLint in the review pipeline through the ESLint Node API with an in-memory config: typescript-eslint parser, plus the recommended rules from react-hooks and jsx-a11y.
 - Pass the results into <linter_findings>. Show them in the UI as cards labelled "Linter".
 - Case 09 now counts in scoring: the false-positive rate becomes noisy/10.
 - Confirm it works in a production build on Vercel.
-Done when: linter cards appear, case 09 passes, and RESULTS.md is updated.
+Done when:
+- Linter cards appear — evidence: [LinterResults.tsx](../components/LinterResults.tsx), the linter-card tests in [ReviewResults.test.tsx](../components/ReviewResults.test.tsx), and the manual keyboard check.
+- Case 09 passes — evidence: the live check in plain Node and 3/3 in [v2-linter-repeat3-2026-11-27.json](../evals/results/v2-linter-repeat3-2026-11-27.json). The eval finding came from the seeded config value, not the real linter.
+- RESULTS.md is updated — evidence: [evals/RESULTS.md](../evals/RESULTS.md).
+
+The Promptfoo loader issue discovered during v3 was addressed in v3.1 below.
+
+## v3.1: Make parser loading robust (complete)
+- [lib/review/linter.ts](../lib/review/linter.ts) handles both the parser namespace and its default export, and checks for `parseForESLint` before linting so a missing parser cannot silently fall back to Espree.
+- [evals/linter-loader-check.provider.ts](../evals/linter-loader-check.provider.ts) verifies parser loading under Promptfoo, including JSX-only imports and TypeScript parsing.
+- [promptfoo.linter-loader.yaml](../promptfoo.linter-loader.yaml) and the `test:linter-loader` script in [package.json](../package.json) run that check.
+- [evals/linter-node-check.mjs](../evals/linter-node-check.mjs) checks parser loading in plain Node; [lib/review/linter-unavailable.test.ts](../lib/review/linter-unavailable.test.ts) verifies that an unavailable parser produces explicit diagnostics rather than fallback lint results.
 
 ## v4: Review a GitHub pull request by link
 - Input for a public PR URL. Fetch changed files and patches through the GitHub REST API on the server, with an optional GITHUB_TOKEN for higher rate limits.
@@ -71,9 +83,11 @@ Done when: opening a PR on a test repo with the app installed posts inline revie
 Done when: a signed-in user sees their history, edits rules, and the rules change reviews.
 
 ## v7: Quality pass
-- Playwright E2E tests for the main flows, with Gemini mocked.
-- Lighthouse score of 90 or more on the main page, zero axe violations, a keyboard-only run-through, and a bundle size check.
-- GitHub Actions: typecheck, lint, unit tests with a 70% coverage gate, and build. Run the promptfoo evals when prompts/ or lib/review/ change, using a GEMINI_API_KEY secret.
+- [x] Playwright E2E flows, axe checks in empty/results states, and a keyboard-only run-through. Verified 2026-12-02: 9 consecutive green CI workflow runs overall; the E2E job first ran and passed in run #9 (both attempts). Evidence: [e2e/](../e2e/) and [.github/workflows/ci.yml](../.github/workflows/ci.yml).
+- [x] GitHub Actions checks (lint, build/typecheck, unit tests, coverage gate, and separate Chromium E2E job). Coverage thresholds are enforced in [vitest.config.mts](../vitest.config.mts).
+- [ ] Lighthouse score of 90 or more on the main page — deferred: to be run against the deployed URL after v8 deployment.
+- [ ] Bundle size check — deferred: optional.
+- [ ] Run Promptfoo evals when prompts/ or lib/review/ change — deferred: it calls real Gemini and costs quota.
 Done when: CI is green on main.
 
 ## v8: Ship

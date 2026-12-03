@@ -1,36 +1,227 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# React Reviewer
 
-## Getting Started
+React Reviewer combines local ESLint checks with a structured Gemini review of React and TypeScript code.
+It is for developers and interview/portfolio reviewers who want to inspect findings, evidence, fixes, and review readiness before changing code.
+It uses Next.js, React, TypeScript, Tailwind CSS, Zod, Gemini, and Vitest; it also has Playwright and axe coverage.
 
-First, run the development server:
+> This started as a Gemini Gem and grew into a full Next.js review pipeline.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Demo
+
+![Demo GIF placeholder](docs/demo.gif)
+
+*Image slot: replace `docs/demo.gif` with a short walkthrough showing file/snippet input, review submission, finding cards, filtering, and copy-to-Markdown.*
+
+### Screenshots
+
+- `docs/screenshot-input.png` - show the file picker and optional change-description input.
+- `docs/screenshot-results.png` - show grouped findings, severity filtering, linter cards, and the code excerpt.
+
+*The image slots above are intentionally placeholders for portfolio screenshots.*
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Browser[Browser] --> API["/api/review"]
+    API --> Prompt[Prompt]
+    API --> ESLint[ESLint]
+    ESLint --> Prompt
+    Prompt --> Gemini[Gemini]
+    Gemini --> Validate["Schema validation and retries"]
+    Validate --> Postprocess["Postprocess: ground, dedupe, filter"]
+    Postprocess --> Results[Results]
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The browser sends file paths, file contents, and an optional change description to the review route. The route runs ESLint locally, builds the prompt, calls Gemini for structured JSON, validates and retries the response, grounds findings against the uploaded added lines, deduplicates model findings against linter findings, and returns sorted review cards.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## What it does
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- Accepts up to 30 files or 200,000 total characters, plus an optional pasted snippet or change description.
+- Runs TypeScript ESLint, React Hooks, and JSX accessibility rules locally.
+- Calls Gemini with Zod-backed structured output and a 100-second review budget.
+- Shows severity, category, kind, title, evidence, explanation, fix, and optional suggested code.
+- Supports severity filters, copy-as-Markdown, request cancellation, and explicit linter diagnostics.
 
-## Learn More
+## How it's tested
 
-To learn more about Next.js, take a look at the following resources:
+- **Unit and component tests:** Vitest plus React Testing Library cover file limits, the review pipeline, postprocessing, UI cards, and route behavior. Gemini is faked in tests.
+- **Coverage gate:** `npm run test:coverage` enforces 85% statements, 77% branches, 79% functions, and 88% lines in [vitest.config.mts](vitest.config.mts).
+- **Eval matrix:** a fake-model 30-case matrix exercises the production `reviewFiles` and linter path under Promptfoo. The matrix and parser-loader checks are in [promptfoo.linter-matrix.yaml](promptfoo.linter-matrix.yaml), [promptfoo.linter-loader.yaml](promptfoo.linter-loader.yaml), and [evals/linter-matrix.provider.ts](evals/linter-matrix.provider.ts).
+- **E2E:** Playwright Chromium tests cover snippets, uploads, filtering, Markdown copy, API errors, file limits, cancellation, resubmission, and keyboard flows in [e2e/review-flows.spec.ts](e2e/review-flows.spec.ts).
+- **Accessibility:** axe checks run against empty and results states, and keyboard checks verify visible focus and control operation in [e2e/accessibility.spec.ts](e2e/accessibility.spec.ts).
+- **CI:** GitHub Actions runs lint, build, unit tests, and coverage in a checks job, then installs Chromium and runs the E2E suite in a separate job. The Playwright report is uploaded on failure. See [.github/workflows/ci.yml](.github/workflows/ci.yml).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Eval results
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The fake matrix and unit tests are repeatable. Gemini evals are subject to model and quota variance, so the numbers below are baselines rather than guarantees.
 
-## Deploy on Vercel
+| version / run | recall | false-positive rate | notes |
+|---|---:|---:|---|
+| gem-original | 20/20 (100%) | 5/9 (56%) | Manual baseline; case 09 excluded. |
+| v1-prompt | 16/20 (80%) | 0/9 (0%) | Missed 06, 07, 08, and 19. |
+| v2-prompt | 18/20 (90%) | 1/10 (10%) | Recomputed denominator includes case 09. |
+| v2 + linter, production-equivalent loader, repeat 3 | 52/60 (86.7%) | 1/30 (3.3%) | Representative linter-on baseline: 90 results, 96 Gemini calls. |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+The latest representative run caught 52 of 60 issue-case slots over three repeats and had 1 false positive across 30 clean-case slots. It was run with `gemini-3.5-flash-lite` and the active `review.v2`; the run predates the `@typescript-eslint` 8.74.0 bump.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Case 08 remains weak: it combines an injected comment and a float-money bug, and the recorded runs did not catch it consistently. Case 07 also regressed or varied under the linter-on run. Cases 06 and 19 were unstable in repeat runs, while 11 varied as a clean case; cases 06, 11, 19 are the unstable count for the production-loader baseline.
+
+An earlier 2026-11-27 linter-on run is invalidated. In that run, Promptfoo resolved `@typescript-eslint/parser`'s default import to `undefined`, so Espree ran where the app used the TypeScript parser. That produced parse diagnostics and false JSX-only unused-import findings. The invalidated score is not comparable to the production loader. The loader is now checked explicitly, and the production-equivalent run uses the same `lintFiles` implementation as the app.
+
+Full scoring rules, pooled repeats, per-case numbers, raw JSON, and the invalidated history are in [evals/RESULTS.md](evals/RESULTS.md).
+
+## What I learned
+
+1. Prompt tuning improved the review matrix, but repeat runs showed that a few-point headline score can hide unstable cases and must be read per case.
+2. A linter result is only meaningful if the evaluation loader uses the same parser and config as production; one Promptfoo import mismatch contaminated and invalidated an otherwise plausible run.
+3. Abort handling is not just UI state: request cancellation, route abort checks, and Playwright abort markers all had to agree before resubmission could be proven safe.
+4. Cold module imports made parser and test behaviour worth checking explicitly: test and evaluation setups need to prove the real loader path, not rely on a warmed process or an apparent pass.
+5. The fake Gemini backend needed development-only gating, and severity contrast needed text labels plus verified contrast/visible-focus fixes before it was safe to call the UI accessible.
+
+## Known limitations
+
+- Gemini output can vary across repeated runs; cases 06, 07, 08, 11, and 19 have unstable evidence in recorded repeat sets.
+- The project uses a fixed default project context rather than configurable team rule packs.
+- No live URL or hosted deployment is claimed here.
+- Lighthouse, bundle-size checks, and Promptfoo automation on prompt/review changes are not complete.
+- GitHub App and account/history features are not implemented.
+
+## Setup
+
+Use Node.js 22 from [.nvmrc](.nvmrc), npm, and a Gemini API key.
+
+1. Install dependencies:
+
+   ```sh
+   npm install
+   ```
+
+2. Create `.env.local` in the project root:
+
+   ```dotenv
+   GEMINI_API_KEY=your_gemini_api_key
+   ```
+
+   Keep this key private. `.env.local` is gitignored; the key is read by the server and is not sent to the browser.
+
+## Public deployment
+
+Set this required server-side environment variable in the hosting provider:
+
+| Variable | Required | Notes |
+|---|---|---|
+| `GEMINI_API_KEY` | Yes | Gemini API key; never expose it to browser code or commit it. |
+| `E2E_FAKE_GEMINI` | No | Local Playwright-only switch. Do not set it in production; the fake backend is additionally gated on `NODE_ENV=development`. |
+
+The review route caps request bodies at 1.5 MiB while reading them and independently enforces the 200,000-character total file-content limit. It allows 10 requests per client IP in a fixed 10-minute window and responds with `429` plus `Retry-After` when the limit is reached. On Vercel, the route reads `x-forwarded-for`; [Vercel documents that it overwrites this header to prevent IP spoofing](https://vercel.com/docs/headers/request-headers). Requests without that header share a conservative fallback bucket.
+
+The limiter is in-memory and is only a best-effort speed bump on serverless hosts: instances do not share counters, instances can restart, and traffic can be spread across instances. It is not production-grade abuse or cost protection. For reliable shared limits on Vercel, use a shared store such as Upstash Redis or configure Vercel Firewall rate limiting.
+
+The app does not set a Gemini spending cap. Configure an appropriately low Gemini/API project quota where available and billing budgets/alerts in the Google project that owns the key; billing budget alerts are not a hard spending stop. Do not rely on this app's in-memory IP limiter to cap API charges.
+
+## Run locally
+
+```sh
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000). The app accepts up to 30 files and 200,000 characters per review. It skips unsupported files, dependency/build directories, and `package-lock.json`.
+
+## Tests and evals
+
+Run the production build, ESLint, and unit/component tests:
+
+```sh
+npm run build
+npm run lint
+npm test
+```
+
+Playwright E2E tests run against a local development server with a deterministic fake Gemini client:
+
+```sh
+npm run test:e2e
+```
+
+The test runner sets the server-only `E2E_FAKE_GEMINI` flag for its development server and does not
+provide a Gemini API key. The route also requires `NODE_ENV` to be `development`; Next.js replaces
+that condition with `false` in production builds, so setting the flag cannot enable the fake backend
+in a production build. Fake backend code and the E2E directory are excluded from coverage thresholds.
+
+The parser-loader check exercises the linter through Promptfoo without calling Gemini:
+
+```sh
+npm run test:coverage
+npm run test:linter-loader
+```
+
+The full evaluation set contains 30 cases and uses the real Gemini API. It can consume API quota. From the project root, run:
+
+```sh
+npx promptfoo@latest eval -o evals/results/v2-prompt.json
+node evals/summarize.js evals/results/v2-prompt.json
+```
+
+The eval provider reads `GEMINI_API_KEY` from `.env.local`. Use a different output filename for each run to keep earlier results. See [evals/README.md](evals/README.md) for scoring rules, rate-limit guidance, and combining partial runs; results are tracked in [evals/RESULTS.md](evals/RESULTS.md).
+
+## Roadmap
+
+- **Completed:** v0-v3.1 review pipeline and parser hardening; v7 E2E, axe, keyboard, and CI checks.
+- **Deferred:** Lighthouse 90+; bundle-size check; Promptfoo automation on prompt or review pipeline changes.
+- **Next product versions:** GitHub PR review input (v4), GitHub App posting (v5), accounts/history/rule packs (v6), and a deployment live-link pass (v8).
+
+## Security / known advisories
+
+`package.json` overrides `postcss-selector-parser` to 6.1.5 for `@tailwindcss/typography`, which is used by the app's `prose` styles and currently pins the 6.0.10 parser release. Remove the override once `@tailwindcss/typography` updates its parser dependency to 6.1.5 or later.
+
+As of 2026-12-02, `npm audit` reports 2 vulnerabilities (1 critical, 1 high) and `npm audit --omit=dev` reports the same 2 vulnerabilities (1 critical, 1 high). There are no dev-only entries: both audits report the critical `cross-spawn` advisory (7.0.0-7.0.6, GHSA-ghv9-86vm-4v8m) and the high `ws` advisory (8.0.0-8.22.2, GHSA-37g9-w4hg-h9qr). Both have fixes available via `npm audit fix`.
+
+## Review pipeline
+
+The review pipeline lives in `lib/review/`:
+
+- `index.ts` orchestrates annotation, linting, prompt construction, Gemini generation, and postprocessing.
+- `annotate.ts` numbers uploaded source lines and records them for evidence checks.
+- `linter.ts` runs ESLint locally with TypeScript, React Hooks, and JSX accessibility rules.
+- `prompt.ts` combines the source, optional change description, project context, linter findings, and Markdown prompt templates.
+- `gemini.ts` calls Gemini with structured JSON output, validates and retries responses, and enforces the review time budget.
+- `schema.ts` defines the Zod review and finding schemas.
+- `postprocess.ts` removes low-confidence, ungrounded, and duplicate findings, then sorts and caps the results.
+- `config.ts` defines the model, prompt version, time budget, and default project context. `constants.ts` and `format.ts` provide client-safe review labels and formatting helpers.
+
+## Privacy
+
+Reviewing sends the selected file paths and contents, plus the optional change description, from the browser to this app's server. The server runs ESLint locally, then sends the annotated source, project context, and linter findings to Gemini. Gemini can receive any submitted source and change description. The API key stays server-side.
+
+The app does not use a database, authentication, browser storage, or server-side review history; this review does not save or store submitted source or findings in the app. External Gemini processing is subject to Google's data handling; do not submit confidential client or company code unless authorized.
+
+## Verified commands and environment
+
+The commands and variables below are checked against [package.json](package.json), [playwright.config.ts](playwright.config.ts), [app/api/review/route.ts](app/api/review/route.ts), [evals/provider.ts](evals/provider.ts), and [.github/workflows/ci.yml](.github/workflows/ci.yml).
+
+| command | status | purpose |
+|---|---|---|
+| `npm install` | package script-independent, verified npm workflow | Install dependencies |
+| `npm ci` | verified in CI | Clean dependency install |
+| `npm run dev` | verified | Start Next.js locally |
+| `npm run build` | verified | Production build |
+| `npm run lint` | verified | ESLint |
+| `npm test` | verified | Vitest unit/component suite |
+| `npm run test:coverage` | verified | Vitest coverage gate |
+| `npm run test:e2e` | verified | Playwright Chromium suite |
+| `npm run test:linter-loader` | verified | Promptfoo parser-loader check |
+| `npx promptfoo@latest eval` | verified against eval instructions | Run real Gemini evals |
+| `node evals/summarize.js` | verified against eval instructions | Summarize eval JSON |
+| `npm audit` | verified in STATUS.md | Full dependency audit |
+| `npm audit --omit=dev` | verified in STATUS.md | Production dependency audit |
+| `npm audit fix` | recommended by npm audit, not yet run | Applies available dependency fixes |
+
+| variable | status | use |
+|---|---|---|
+| `GEMINI_API_KEY` | verified | Required by the review route and eval provider; server/eval-side only |
+| `E2E_FAKE_GEMINI=1` | verified | Development-only gated fake backend in Playwright |
+| `NODE_ENV=development` | Next.js/framework variable; verified in route and config | Guards the fake backend |
+| `PROMPTFOO_DISABLE_TELEMETRY=1` | verified in eval documentation | Disables Promptfoo telemetry |
+
+Not verified here: a live/deployed URL, Lighthouse score, bundle-size threshold, Promptfoo CI automation, any GitHub App environment variables, and hosted review storage.

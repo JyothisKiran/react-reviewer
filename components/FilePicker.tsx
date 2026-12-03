@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, type DragEvent } from "react";
-import { MAX_FILES, MAX_TOTAL_CHARS, readFiles, toKB, totalChars, type SourceFile } from "@/lib/files";
+import {
+  MAX_FILES, MAX_TOTAL_CHARS, readFiles, toKB, totalChars, type FileLimit, type SourceFile,
+} from "@/lib/files";
 
 const secondaryButton =
   "rounded-md border border-rule bg-sheet px-3 py-1.5 text-sm font-bold hover:border-pencil focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pencil disabled:opacity-50";
@@ -21,6 +23,8 @@ export function FilePicker({ files, onAdd, onRemove, onClear, disabled }: Props)
   const folderInput = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [skipped, setSkipped] = useState(0);
+  const [readErrors, setReadErrors] = useState<string[]>([]);
+  const [limitNotice, setLimitNotice] = useState<{ limit: FileLimit; kept: number; skipped: number } | null>(null);
 
   // React doesn't type the folder-picker attribute, so set it directly
   useEffect(() => {
@@ -28,9 +32,13 @@ export function FilePicker({ files, onAdd, onRemove, onClear, disabled }: Props)
   }, []);
 
   async function add(picked: File[]) {
-    const read = await readFiles(picked);
-    setSkipped(picked.length - read.length);
-    onAdd(read);
+    const result = await readFiles(picked, files);
+    setSkipped(picked.length - result.files.length - result.errors.length - result.skippedByLimit);
+    setReadErrors(result.errors.map(({ path }) => path));
+    setLimitNotice(result.limit
+      ? { limit: result.limit, kept: result.files.length, skipped: result.skippedByLimit }
+      : null);
+    onAdd(result.files);
   }
 
   function handlePick(input: HTMLInputElement) {
@@ -88,7 +96,7 @@ export function FilePicker({ files, onAdd, onRemove, onClear, disabled }: Props)
               <span className="truncate font-mono text-sm" title={f.path}>{f.path}</span>
               <button type="button" onClick={() => onRemove(f.path)} disabled={disabled}
                 aria-label={`Remove ${f.path}`}
-                className="shrink-0 text-sm text-ink/60 hover:text-ink disabled:opacity-50">
+                className="shrink-0 text-sm text-ink">
                 Remove
               </button>
             </li>
@@ -104,6 +112,22 @@ export function FilePicker({ files, onAdd, onRemove, onClear, disabled }: Props)
         <p className="text-sm text-ink/70">
           Skipped {skipped} {skipped === 1 ? "file" : "files"} that are not source code, such as images,
           lockfiles and node_modules.
+        </p>
+      )}
+      {readErrors.length > 0 && (
+        <ul aria-live="polite" className="text-sm text-red-700">
+          {readErrors.map((path) => (
+            <li key={path}>Could not read {path}. Try selecting this file again.</li>
+          ))}
+        </ul>
+      )}
+      {limitNotice && (
+        <p role="status" className="text-sm text-red-700">
+          Stopped reading at the {limitNotice.limit === "file-count"
+            ? `${MAX_FILES}-file`
+            : `${MAX_TOTAL_CHARS.toLocaleString("en-US")}-character`} limit.
+          {" "}Kept {limitNotice.kept} selected {limitNotice.kept === 1 ? "file" : "files"} and skipped{" "}
+          {limitNotice.skipped} selected {limitNotice.skipped === 1 ? "file" : "files"}. Existing files were kept.
         </p>
       )}
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { FilePicker } from "@/components/FilePicker";
 import { ReviewOutput, type ReviewStatus } from "@/components/ReviewOutput";
 import { MAX_CHANGE_CHARS, MAX_FILES, MAX_TOTAL_CHARS, mergeFiles, totalChars, type SourceFile } from "@/lib/files";
@@ -17,12 +17,17 @@ export default function Home() {
   const [reviewed, setReviewed] = useState<SourceFile[]>([]);
   const [error, setError] = useState("");
   const [runId, setRunId] = useState(0);
+  const activeController = useRef<AbortController | null>(null);
 
   const reviewing = status === "reviewing";
   const withinLimits = files.length <= MAX_FILES && totalChars(files) <= MAX_TOTAL_CHARS;
   const canReview = files.length > 0 && withinLimits && !reviewing;
 
   async function handleReview() {
+    if (activeController.current) return;
+    const controller = new AbortController();
+    activeController.current = controller;
+
     // Keep the files as sent, so "Show code" matches what was reviewed even if the list changes.
     const snapshot = files;
     setReviewed(snapshot);
@@ -34,8 +39,17 @@ export default function Home() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ files: snapshot, change }),
+        signal: controller.signal,
       });
+      if (controller.signal.aborted) {
+        setStatus("idle");
+        return;
+      }
       const data = await res.json().catch(() => null);
+      if (controller.signal.aborted) {
+        setStatus("idle");
+        return;
+      }
       if (!res.ok || !data?.review) {
         throw new Error(data?.error ?? "The server sent back something unexpected. Try again in a moment.");
       }
@@ -43,6 +57,10 @@ export default function Home() {
       setRunId((id) => id + 1);
       setStatus("done");
     } catch (e) {
+      if (controller.signal.aborted) {
+        setStatus("idle");
+        return;
+      }
       const offline = e instanceof TypeError;
       setError(
         offline
@@ -50,7 +68,13 @@ export default function Home() {
           : e instanceof Error ? e.message : "The review couldn't finish. Try again in a moment.",
       );
       setStatus("error");
+    } finally {
+      if (activeController.current === controller) activeController.current = null;
     }
+  }
+
+  function handleCancel() {
+    activeController.current?.abort();
   }
 
   const buttonLabel = reviewing
@@ -105,6 +129,15 @@ export default function Home() {
           >
             {buttonLabel}
           </button>
+          {reviewing && (
+            <button
+              type="button"
+              onClick={handleCancel}
+              className="rounded-md border border-rule bg-sheet px-4 py-3 font-bold hover:border-pencil focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pencil"
+            >
+              Cancel review
+            </button>
+          )}
         </div>
 
         <ReviewOutput status={status} error={error} result={result} files={reviewed} runId={runId} />
