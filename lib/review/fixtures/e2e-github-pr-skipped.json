@@ -1,0 +1,27 @@
+{
+  "title": "Skip unsupported changed files",
+  "body": "Includes binary, lock, and removed files.",
+  "headSha": "0123456789abcdef0123456789abcdef01234567",
+  "files": [
+    {
+      "filename": "src/with space.ts",
+      "status": "modified",
+      "patch": "@@ -1 +1,2 @@\n const value = input.trim();\n+return value;"
+    },
+    {
+      "filename": "assets/logo.png",
+      "status": "modified"
+    },
+    {
+      "filename": "package-lock.json",
+      "status": "modified",
+      "patch": "@@ -1 +1 @@\n-old\n+new"
+    },
+    {
+      "filename": "src/removed.tsx",
+      "status": "removed",
+      "patch": "@@ -1 +0,0 @@\n-export const removed = true;"
+    }
+  ],
+  "truncated": false
+}

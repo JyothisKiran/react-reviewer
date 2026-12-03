@@ -88,6 +88,10 @@ function isE2EDevServer() {
   return process.env.NODE_ENV === "development" && process.env.E2E_FAKE_GEMINI === "1";
 }
 
+function isE2EFakeGitHubEnabled() {
+  return process.env.NODE_ENV === "development" && process.env.E2E_FAKE_GITHUB === "1";
+}
+
 const FAILURES: Record<ReviewErrorCode, { status: number; message: (e: ReviewError) => string }> = {
   "missing-api-key": {
     status: 500,
@@ -185,6 +189,10 @@ export async function POST(request: Request) {
         github: new GitHubApiClient(),
         signal: request.signal,
       };
+      if (isE2EFakeGitHubEnabled()) {
+        const { createFakeGitHubClient } = await import("@/lib/review/e2e-github");
+        options.github = createFakeGitHubClient();
+      }
       if (e2eDevServer) {
         const { createFakeGeminiClient } = await import("@/lib/review/e2e-fake");
         options.gemini = { client: createFakeGeminiClient() };
