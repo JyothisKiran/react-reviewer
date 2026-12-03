@@ -6,9 +6,9 @@ import {
 } from "@/lib/files";
 
 const secondaryButton =
-  "rounded-md border border-rule bg-sheet px-3 py-1.5 text-sm font-bold hover:border-pencil focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pencil disabled:opacity-50";
+  "inline-flex min-h-11 items-center justify-center rounded-control border border-rule bg-sheet px-3 py-2 text-sm font-bold text-ink transition-colors duration-200 hover:border-pencil hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pencil disabled:cursor-not-allowed disabled:border-rule disabled:bg-disabled disabled:text-disabled-ink";
 const field =
-  "w-full rounded-md border border-rule bg-sheet px-3 py-2 font-mono text-sm focus-visible:outline-2 focus-visible:outline-pencil";
+  "min-h-11 w-full rounded-control border border-rule bg-sheet px-3 py-2.5 font-mono text-sm transition-colors duration-200 hover:border-ink/40 focus-visible:border-pencil focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pencil disabled:cursor-not-allowed disabled:bg-paper disabled:text-ink/70";
 
 type Props = {
   files: SourceFile[];
@@ -58,11 +58,11 @@ export function FilePicker({ files, onAdd, onRemove, onClear, disabled }: Props)
 
   return (
     <section aria-labelledby="files-heading" className="flex flex-col gap-4">
-      <div className="flex items-baseline justify-between">
+      <div className="flex items-center justify-between gap-3">
         <h2 id="files-heading" className="text-lg font-bold">Files to review</h2>
         {files.length > 0 && (
           <button type="button" onClick={onClear} disabled={disabled}
-            className="text-sm text-pencil underline-offset-4 hover:underline disabled:opacity-50">
+            className="inline-flex min-h-10 items-center rounded-control px-3 text-sm font-bold text-pencil underline-offset-4 transition-colors duration-200 hover:bg-paper hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pencil disabled:cursor-not-allowed disabled:text-disabled-ink">
             Clear all
           </button>
         )}
@@ -72,12 +72,18 @@ export function FilePicker({ files, onAdd, onRemove, onClear, disabled }: Props)
         onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
         onDragLeave={() => setDragging(false)}
         onDrop={handleDrop}
-        className={`rounded-lg border-2 border-dashed px-4 py-6 text-center transition-colors ${
-          dragging ? "border-pencil bg-highlight" : "border-rule bg-sheet"
+        className={`rounded-panel border-2 border-dashed px-4 py-7 text-center transition-[border-color,background-color,box-shadow] duration-200 ${
+          dragging ? "border-pencil bg-highlight shadow-panel" : "border-rule bg-paper hover:border-pencil hover:bg-sheet"
         }`}
       >
-        <p>Drop files here</p>
-        <div className="mt-3 flex flex-wrap justify-center gap-2">
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="mx-auto size-8 text-pencil">
+          <path d="M12 16V4m0 0L7 9m5-5 5 5M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" />
+        </svg>
+        <p aria-live="polite" className="mt-3 font-bold">
+          {dragging ? "Release to add files" : "Drop files here"}
+        </p>
+        <p className="mt-1 text-sm text-ink/70">or choose files from your computer</p>
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
           <button type="button" onClick={() => filesInput.current?.click()} disabled={disabled} className={secondaryButton}>
             Choose files
           </button>
@@ -90,13 +96,13 @@ export function FilePicker({ files, onAdd, onRemove, onClear, disabled }: Props)
       </div>
 
       {files.length > 0 && (
-        <ul className="max-h-72 divide-y divide-rule overflow-y-auto rounded-lg border border-rule bg-sheet">
+        <ul aria-label="Selected files" className="max-h-72 divide-y divide-rule overflow-y-auto rounded-panel border border-rule bg-sheet shadow-sm">
           {files.map((f) => (
-            <li key={f.path} className="flex items-center justify-between gap-3 px-3 py-2">
-              <span className="truncate font-mono text-sm" title={f.path}>{f.path}</span>
+            <li key={f.path} className="flex min-h-14 items-center justify-between gap-3 px-4 py-2 transition-colors duration-200 hover:bg-paper">
+              <span className="truncate font-mono text-sm text-ink" title={f.path}>{f.path}</span>
               <button type="button" onClick={() => onRemove(f.path)} disabled={disabled}
                 aria-label={`Remove ${f.path}`}
-                className="shrink-0 text-sm text-ink">
+                className="inline-flex min-h-10 shrink-0 items-center rounded-control border border-rule bg-sheet px-3 text-sm font-bold text-ink transition-colors duration-200 hover:border-pencil hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pencil disabled:cursor-not-allowed disabled:border-rule disabled:bg-disabled disabled:text-disabled-ink">
                 Remove
               </button>
             </li>
@@ -131,8 +137,10 @@ export function FilePicker({ files, onAdd, onRemove, onClear, disabled }: Props)
         </p>
       )}
 
-      <details className="rounded-lg border border-rule bg-sheet px-3 py-2">
-        <summary className="cursor-pointer text-sm font-bold">Paste a snippet instead</summary>
+      <details className="rounded-panel border border-rule bg-sheet p-4">
+        <summary className="min-h-10 cursor-pointer rounded-sm text-sm font-bold text-pencil underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pencil">
+          Paste a snippet instead
+        </summary>
         <SnippetForm onAdd={(file) => onAdd([file])} disabled={disabled} />
       </details>
     </section>

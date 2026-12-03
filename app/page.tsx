@@ -7,7 +7,7 @@ import { MAX_CHANGE_CHARS, MAX_FILES, MAX_TOTAL_CHARS, mergeFiles, totalChars, t
 import type { PullRequestReviewResult, ReviewResult, SkippedPullRequestFile } from "@/lib/review";
 
 const field =
-  "w-full rounded-md border border-rule bg-sheet px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-pencil";
+  "min-h-11 w-full rounded-control border border-rule bg-sheet px-3 py-2.5 text-sm transition-colors duration-200 hover:border-ink/40 focus-visible:border-pencil focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pencil disabled:cursor-not-allowed disabled:bg-paper disabled:text-ink/70";
 
 type ReviewMode = "files" | "pull-request";
 type PullRequestFailureDetails = {
@@ -207,31 +207,41 @@ export default function Home() {
       </header>
 
       <main className="mx-auto grid max-w-app gap-section px-page py-8 sm:py-10 lg:grid-cols-[minmax(18rem,0.78fr)_minmax(0,1.22fr)] lg:gap-12">
-        <div className="flex flex-col gap-6">
-          <fieldset disabled={reviewing} className="flex flex-wrap gap-x-5 gap-y-2">
-            <legend className="mb-2 font-bold">Review input</legend>
-            <label className="flex items-center gap-2">
-              <input
-                type="radio"
-                name="review-mode"
-                value="files"
-                checked={mode === "files"}
-                onChange={() => switchMode("files")}
-                className="h-4 w-4 accent-pencil focus-visible:outline-2 focus-visible:outline-pencil"
-              />
-              Files or paste
-            </label>
-            <label className="flex items-center gap-2">
-              <input
-                type="radio"
-                name="review-mode"
-                value="pull-request"
-                checked={mode === "pull-request"}
-                onChange={() => switchMode("pull-request")}
-                className="h-4 w-4 accent-pencil focus-visible:outline-2 focus-visible:outline-pencil"
-              />
-              GitHub pull request
-            </label>
+        <div className="flex flex-col gap-6 rounded-panel border border-rule bg-sheet p-5 shadow-panel sm:p-6">
+          <fieldset disabled={reviewing} className="flex flex-col gap-3">
+            <legend className="font-bold">Review input</legend>
+            <div className="grid grid-cols-2 rounded-control border border-rule bg-paper p-1">
+              <label className={`relative flex min-h-11 cursor-pointer items-center justify-center rounded-control px-3 text-center text-sm font-bold transition-colors duration-200 ${
+                mode === "files" ? "bg-sheet text-ink shadow-sm" : "text-ink/70 hover:text-ink"
+              }`}>
+                <input
+                  type="radio"
+                  name="review-mode"
+                  value="files"
+                  checked={mode === "files"}
+                  onChange={() => switchMode("files")}
+                  className="peer absolute inset-0 z-10 m-0 h-full w-full cursor-pointer opacity-0"
+                />
+                <span className="rounded-sm peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-pencil peer-disabled:text-disabled-ink">
+                  Files or paste
+                </span>
+              </label>
+              <label className={`relative flex min-h-11 cursor-pointer items-center justify-center rounded-control px-3 text-center text-sm font-bold transition-colors duration-200 ${
+                mode === "pull-request" ? "bg-sheet text-ink shadow-sm" : "text-ink/70 hover:text-ink"
+              }`}>
+                <input
+                  type="radio"
+                  name="review-mode"
+                  value="pull-request"
+                  checked={mode === "pull-request"}
+                  onChange={() => switchMode("pull-request")}
+                  className="peer absolute inset-0 z-10 m-0 h-full w-full cursor-pointer opacity-0"
+                />
+                <span className="rounded-sm peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-pencil peer-disabled:text-disabled-ink">
+                  GitHub pull request
+                </span>
+              </label>
+            </div>
           </fieldset>
 
           {mode === "files" ? (
@@ -244,7 +254,7 @@ export default function Home() {
                 disabled={reviewing}
               />
 
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-2">
                 <label htmlFor="change" className="font-bold">
                   Describe the change <span className="font-normal text-ink/70">(optional)</span>
                 </label>
@@ -264,7 +274,7 @@ export default function Home() {
               </div>
             </>
           ) : (
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <label htmlFor="pull-request-url" className="font-bold">GitHub pull request URL</label>
               <p id="pull-request-url-hint" className="text-sm text-ink/70">
                 Enter a public pull request URL in the format https://github.com/owner/repo/pull/123.
@@ -288,15 +298,25 @@ export default function Home() {
             type="button"
             onClick={handleReview}
             disabled={!canReview}
-            className="rounded-md bg-pencil px-4 py-3 font-bold text-white hover:bg-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pencil disabled:cursor-not-allowed disabled:opacity-50"
+            className="mt-1 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-control border border-pencil bg-pencil px-4 py-3 font-bold text-white shadow-sm transition-[background-color,border-color,box-shadow,transform] duration-200 ease-out hover:border-ink hover:bg-ink hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pencil active:translate-y-px disabled:transform-none disabled:cursor-not-allowed disabled:border-rule disabled:bg-disabled disabled:text-disabled-ink disabled:shadow-none motion-reduce:active:translate-y-0"
           >
-            {buttonLabel}
+            {reviewing ? (
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4 animate-spin">
+                <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" />
+                <path d="M21 12a9 9 0 0 0-9-9" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="3" />
+              </svg>
+            ) : (
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4">
+                <path d="M5 12h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
+              </svg>
+            )}
+            <span>{buttonLabel}</span>
           </button>
           {reviewing && (
             <button
               type="button"
               onClick={handleCancel}
-              className="rounded-md border border-rule bg-sheet px-4 py-3 font-bold hover:border-pencil focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pencil"
+              className="inline-flex min-h-11 items-center justify-center rounded-control border border-rule bg-sheet px-4 py-2.5 font-bold text-ink transition-colors duration-200 hover:border-pencil hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pencil"
             >
               Cancel review
             </button>

@@ -7,6 +7,8 @@
   --color-sheet: #ffffff;
   --color-rule: #d9dce2;
   --color-pencil: #2b50aa;
+  --color-disabled: #e7e9ee;
+  --color-disabled-ink: #475569;
   --color-highlight: #fff4b8;
   /* Severity colours: always paired with a text label. Each is at least 5.3:1 with white text. */
   --color-sev-critical: #a4161a;
@@ -24,4 +26,14 @@
   --radius-control: 0.625rem;
   --radius-panel: 0.875rem;
   --shadow-panel: 0 1px 2px rgb(24 34 48 / 0.06), 0 8px 24px rgb(24 34 48 / 0.04);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    scroll-behavior: auto !important;
+    transition: none !important;
+  }
 }
