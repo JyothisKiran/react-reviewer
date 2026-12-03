@@ -56,14 +56,14 @@ The Promptfoo loader issue discovered during v3 was addressed in v3.1 below.
 - [promptfoo.linter-loader.yaml](../promptfoo.linter-loader.yaml) and the `test:linter-loader` script in [package.json](../package.json) run that check.
 - [evals/linter-node-check.mjs](../evals/linter-node-check.mjs) checks parser loading in plain Node; [lib/review/linter-unavailable.test.ts](../lib/review/linter-unavailable.test.ts) verifies that an unavailable parser produces explicit diagnostics rather than fallback lint results.
 
-## v4: Review a GitHub pull request by link
+## v4: Review a GitHub pull request by link (not started)
 - Input for a public PR URL. Fetch changed files and patches through the GitHub REST API on the server, with an optional GITHUB_TOKEN for higher rate limits.
 - Parse diff hunks into the annotated format with real new-file line numbers. Only added lines are reviewable. Skip lockfiles, generated files and binaries. Apply the existing limits.
 - Each finding links to its line on GitHub.
 - Tests for diff parsing: multiple hunks, renamed files, deleted files.
 Done when: a public PR link produces a review with correct line numbers.
 
-## v5: GitHub App
+## v5: GitHub App (not started)
 - Webhook route:
   - Verify X-Hub-Signature-256 with a constant-time comparison.
   - Handle pull_request opened and synchronize events.
@@ -74,7 +74,7 @@ Done when: a public PR link produces a review with correct line numbers.
 - Tests for signature verification and idempotency.
 Done when: opening a PR on a test repo with the app installed posts inline review comments.
 
-## v6: Accounts, history and team rules
+## v6: Accounts, history and team rules (not started)
 - GitHub sign-in (Auth.js) and hosted Postgres (Drizzle or Prisma).
 - Save reviews and findings. History page.
 - Thumbs up/down on each finding. Downvoted findings can be exported as candidate eval cases.
@@ -85,19 +85,19 @@ Done when: a signed-in user sees their history, edits rules, and the rules chang
 ## v7: Quality pass
 - [x] Playwright E2E flows, axe checks in empty/results states, and a keyboard-only run-through. Verified 2026-12-02: 9 consecutive green CI workflow runs overall; the E2E job first ran and passed in run #9 (both attempts). Evidence: [e2e/](../e2e/) and [.github/workflows/ci.yml](../.github/workflows/ci.yml).
 - [x] GitHub Actions checks (lint, build/typecheck, unit tests, coverage gate, and separate Chromium E2E job). Coverage thresholds are enforced in [vitest.config.mts](../vitest.config.mts).
-- [ ] Lighthouse: recorded, production-domain rerun pending.
-  - Lighthouse (Desktop, 2026-12-03): Performance 100, Accessibility 100, Best Practices 100, SEO 60. Single run, main page only (not results state), on a unique Vercel deployment URL behind Deployment Protection; it redirected to Vercel SSO and sent X-Robots-Tag: noindex. The tested URL redirected to Vercel login, so it is unconfirmed whether the run measured the app or the login page; a rerun on the public production domain is pending. These results have not been re-verified on the public production domain. The “Page is blocked from indexing” SEO audit failed because Vercel adds noindex to deployment URLs. No robots or noindex rule exists in the repo (app/, public/, next.config.ts, vercel.json). No code fix was made; SEO on the production domain is untested.
+- Lighthouse: not applicable: the deployment is not public (Vercel login on the free tier); see [STATUS.md](../STATUS.md) for the historical measurement and caveats.
 - [ ] Bundle size check — deferred: optional.
 - [ ] Run Promptfoo evals when prompts/ or lib/review/ change — deferred: it calls real Gemini and costs quota.
 Done when: CI is green on main.
 
 ## v8: Ship
 - README with:
-  - the problem it solves and a demo GIF
+  - the problem it solves
   - an architecture diagram
   - the eval results table from gem-original to the latest version
   - trade-offs, privacy note and what's next
   - "started as a Gemini Gem"
-- Install the GitHub App on this repo so the reviewer reviews its own PRs, and capture screenshots.
+- Install the GitHub App on this repo so the reviewer reviews its own PRs.
 - Draft a write-up in docs/ titled "What I learned measuring an AI code reviewer".
-Done when: the README is complete and the live link works.
+- The v8 demo GIF and live deployment evidence are skipped by choice: this is a portfolio project; the hosted deployment on Vercel's free tier is behind Vercel login, so it isn't publicly accessible; users can run locally with their own Gemini API key. Screenshot capture is included in the skipped live deployment evidence.
+Done when: all non-skipped v8 items above are complete.

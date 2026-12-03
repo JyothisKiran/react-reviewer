@@ -6,18 +6,9 @@ It uses Next.js, React, TypeScript, Tailwind CSS, Zod, Gemini, and Vitest; it al
 
 > This started as a Gemini Gem and grew into a full Next.js review pipeline.
 
-## Demo
+## Live demo
 
-![Demo GIF placeholder](docs/demo.gif)
-
-*Image slot: replace `docs/demo.gif` with a short walkthrough showing file/snippet input, review submission, finding cards, filtering, and copy-to-Markdown.*
-
-### Screenshots
-
-- `docs/screenshot-input.png` - show the file picker and optional change-description input.
-- `docs/screenshot-results.png` - show grouped findings, severity filtering, linter cards, and the code excerpt.
-
-*The image slots above are intentionally placeholders for portfolio screenshots.*
+The hosted deployment on Vercel's free tier is behind Vercel login, so it isn't publicly accessible. To try the app, run it locally with your own Gemini API key (see Setup).
 
 ## Architecture
 
@@ -54,7 +45,7 @@ The browser sends file paths, file contents, and an optional change description 
 
 ## Lighthouse results
 
-**Lighthouse (Desktop, 2026-12-03):** Performance 100, Accessibility 100, Best Practices 100, SEO 60. Single main-page run (not results state) on a protected unique Vercel deployment URL; it redirected to Vercel login, so it is unconfirmed whether Lighthouse measured the app or the login page. The SEO “Page is blocked from indexing” failure reflects Vercel's `X-Robots-Tag: noindex`; no code fix was made. The public production domain has not been verified; rerun pending. Full details: [STATUS.md](STATUS.md). No live production URL is listed.
+**Lighthouse:** not applicable: the deployment is not public (Vercel login on the free tier). Historical Desktop run (2026-12-03): Performance 100, Accessibility 100, Best Practices 100, SEO 60; the single main-page run redirected to Vercel login (possibly measuring login rather than the app), and SEO 60 reflects Vercel's noindex header on deployment URLs. See [STATUS.md](STATUS.md) for details.
 
 ## Eval results
 
@@ -87,8 +78,8 @@ Full scoring rules, pooled repeats, per-case numbers, raw JSON, and the invalida
 
 - Gemini output can vary across repeated runs; cases 06, 07, 08, 11, and 19 have unstable evidence in recorded repeat sets.
 - The project uses a fixed default project context rather than configurable team rule packs.
-- No live production URL is listed.
-- The protected-deployment Lighthouse result is recorded above; a production-domain rerun is pending. Bundle-size checks and Promptfoo automation on prompt/review changes remain deferred.
+- The hosted deployment is behind Vercel login on the free tier, so it isn't publicly accessible; run the app locally with your own Gemini API key.
+- Bundle-size checks and Promptfoo automation on prompt/review changes remain deferred.
 - GitHub App and account/history features are not implemented.
 
 ## Setup
@@ -172,15 +163,16 @@ The eval provider reads `GEMINI_API_KEY` from `.env.local`. Use a different outp
 ## Roadmap
 
 - **Completed:** v0-v3.1 review pipeline and parser hardening; v7 E2E, axe, keyboard, and CI checks.
-- **Recorded, pending:** Lighthouse measurement on a protected unique deployment; public production-domain rerun pending (see [Lighthouse results](#lighthouse-results)).
+- **Lighthouse:** not applicable: the deployment is not public (Vercel login on the free tier); historical measurement and caveats are in [STATUS.md](STATUS.md).
 - **Deferred:** bundle-size check; Promptfoo automation on prompt or review pipeline changes.
-- **Next product versions:** GitHub PR review input (v4), GitHub App posting (v5), accounts/history/rule packs (v6), and a deployment live-link pass (v8).
+- **Not started:** GitHub PR review input (v4), GitHub App posting (v5), accounts/history/rule packs (v6).
+- **Skipped by choice (v8):** The v8 demo GIF and live deployment evidence are skipped by choice: this is a portfolio project; the hosted deployment on Vercel's free tier is behind Vercel login, so it isn't publicly accessible; users can run locally with their own Gemini API key.
 
-## Security / known advisories
+## Dependency audit
 
 `package.json` overrides `postcss-selector-parser` to 6.1.5 for `@tailwindcss/typography`, which is used by the app's `prose` styles and currently pins the 6.0.10 parser release. Remove the override once `@tailwindcss/typography` updates its parser dependency to 6.1.5 or later.
 
-As of 2026-12-02, `npm audit` reports 2 vulnerabilities (1 critical, 1 high) and `npm audit --omit=dev` reports the same 2 vulnerabilities (1 critical, 1 high). There are no dev-only entries: both audits report the critical `cross-spawn` advisory (7.0.0-7.0.6, GHSA-ghv9-86vm-4v8m) and the high `ws` advisory (8.0.0-8.22.2, GHSA-37g9-w4hg-h9qr). Both have fixes available via `npm audit fix`.
+As of 2026-12-03, `npm audit` and `npm audit --omit=dev` both report 0 vulnerabilities. The earlier `cross-spawn` (critical) and `ws` (high) advisories were transitive and fixed by updating the lockfile to `cross-spawn` 7.1.2 and `ws` 8.23.1.
 
 ## Review pipeline
 
@@ -197,9 +189,9 @@ The review pipeline lives in `lib/review/`:
 
 ## Privacy
 
-Reviewing sends the selected file paths and contents, plus the optional change description, from the browser to this app's server. The server runs ESLint locally, then sends the annotated source, project context, and linter findings to Gemini. Gemini can receive any submitted source and change description. The API key stays server-side.
+The server sends annotated file contents and the optional change description to Gemini, along with configured project context and locally generated linter findings. This app does not save submitted content or reviews server-side. The API key stays server-side.
 
-The app does not use a database, authentication, browser storage, or server-side review history; this review does not save or store submitted source or findings in the app. External Gemini processing is subject to Google's data handling; do not submit confidential client or company code unless authorized.
+On the free Gemini tier, Google's terms may allow submitted content to be used to improve its products; check Google's current terms for your tier. Do not submit confidential client or company code unless authorized.
 
 ## Verified commands and environment
 
@@ -220,7 +212,7 @@ The commands and variables below are checked against [package.json](package.json
 | `node evals/summarize.js` | verified against eval instructions | Summarize eval JSON |
 | `npm audit` | verified in STATUS.md | Full dependency audit |
 | `npm audit --omit=dev` | verified in STATUS.md | Production dependency audit |
-| `npm audit fix` | recommended by npm audit, not yet run | Applies available dependency fixes |
+| `npm audit fix` | not needed; both audits report 0 vulnerabilities | Applies available dependency fixes |
 
 | variable | status | use |
 |---|---|---|
@@ -229,4 +221,4 @@ The commands and variables below are checked against [package.json](package.json
 | `NODE_ENV=development` | Next.js/framework variable; verified in route and config | Guards the fake backend |
 | `PROMPTFOO_DISABLE_TELEMETRY=1` | verified in eval documentation | Disables Promptfoo telemetry |
 
-Not verified here: a public production URL or Lighthouse results on the public production domain, bundle-size threshold, Promptfoo CI automation, any GitHub App environment variables, and hosted review storage.
+Not verified here: bundle-size threshold, Promptfoo CI automation, any GitHub App environment variables, and hosted review storage.
