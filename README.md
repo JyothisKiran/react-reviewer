@@ -68,11 +68,12 @@ Full scoring rules, pooled repeats, per-case numbers, raw JSON, and the invalida
 
 ## What I learned
 
-1. Prompt tuning improved the review matrix, but repeat runs showed that a few-point headline score can hide unstable cases and must be read per case.
-2. A linter result is only meaningful if the evaluation loader uses the same parser and config as production; one Promptfoo import mismatch contaminated and invalidated an otherwise plausible run.
-3. Abort handling is not just UI state: request cancellation, route abort checks, and Playwright abort markers all had to agree before resubmission could be proven safe.
-4. Cold module imports made parser and test behaviour worth checking explicitly: test and evaluation setups need to prove the real loader path, not rely on a warmed process or an apparent pass.
-5. The fake Gemini backend needed development-only gating, and severity contrast needed text labels plus verified contrast/visible-focus fixes before it was safe to call the UI accessible.
+1. **Read eval results per case, not by headline score.** Prompt tuning moved the overall score, but repeat runs showed some cases were stable misses (07, 08) and others flipped between passes and failures (06, 11, 19). The baseline is 52/60 caught, and I treat it as a number to beat rather than a grade.
+2. **A linter eval only counts if it uses the production loader.** Promptfoo resolved the TypeScript parser import to `undefined` and fell back to Espree, which produced parse errors and false unused-import findings. I invalidated that run, re-ran it, and kept the old rows in a labelled section.
+3. **Cold imports can look like slow tests.** A parser-unavailable test timed out at 5 seconds because ESLint and its plugins were imported inside the test timer. Moving the import to suite setup fixed it without raising the timeout, and I confirmed the cause by running the test in isolation first.
+4. **Cancellation has to agree at every layer.** The Cancel button, the abort signal reaching the model request, the route exiting quietly, and a Playwright check that the fake backend actually saw the abort all had to line up before cancel-then-resubmit was safe.
+5. **Test-only code must be impossible in production.** The fake Gemini backend is gated on development plus a server-only flag, and I verify it by grepping the production build for a unique marker string instead of trusting the gate.
+6. **Automated checks find real problems.** Axe flagged severity badges at 2.62:1 to 3.40:1 contrast. I fixed the colors, kept severity readable from the text label, and re-ran axe and the keyboard tests. Those checks catch a class of issues, but they don't prove the UI is fully accessible.
 
 ## Known limitations
 
