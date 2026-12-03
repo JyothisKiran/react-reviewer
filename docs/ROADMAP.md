@@ -85,7 +85,8 @@ Done when: a signed-in user sees their history, edits rules, and the rules chang
 ## v7: Quality pass
 - [x] Playwright E2E flows, axe checks in empty/results states, and a keyboard-only run-through. Verified 2026-12-02: 9 consecutive green CI workflow runs overall; the E2E job first ran and passed in run #9 (both attempts). Evidence: [e2e/](../e2e/) and [.github/workflows/ci.yml](../.github/workflows/ci.yml).
 - [x] GitHub Actions checks (lint, build/typecheck, unit tests, coverage gate, and separate Chromium E2E job). Coverage thresholds are enforced in [vitest.config.mts](../vitest.config.mts).
-- [ ] Lighthouse score of 90 or more on the main page — deferred: to be run against the deployed URL after v8 deployment.
+- [ ] Lighthouse: recorded, production-domain rerun pending.
+  - Lighthouse (Desktop, 2026-12-03): Performance 100, Accessibility 100, Best Practices 100, SEO 60. Single run, main page only (not results state), on a unique Vercel deployment URL behind Deployment Protection; it redirected to Vercel SSO and sent X-Robots-Tag: noindex. The tested URL redirected to Vercel login, so it is unconfirmed whether the run measured the app or the login page; a rerun on the public production domain is pending. These results have not been re-verified on the public production domain. The “Page is blocked from indexing” SEO audit failed because Vercel adds noindex to deployment URLs. No robots or noindex rule exists in the repo (app/, public/, next.config.ts, vercel.json). No code fix was made; SEO on the production domain is untested.
 - [ ] Bundle size check — deferred: optional.
 - [ ] Run Promptfoo evals when prompts/ or lib/review/ change — deferred: it calls real Gemini and costs quota.
 Done when: CI is green on main.

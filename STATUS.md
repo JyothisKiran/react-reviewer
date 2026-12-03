@@ -14,7 +14,8 @@
 - [x] E2E UI flows: snippet, upload, severity filter, copy Markdown, API error, cancel (prove abort), oversized folder, cancel+resubmit
 - [x] axe checks (empty + results states) + keyboard-only flow
 - [x] E2E job in ci.yml (chromium only, no secrets, permissions: contents: read, report artifact on failure)
-- [ ] Lighthouse score of 90 or more (not started)
+- [ ] Lighthouse: recorded, production-domain rerun pending.
+  - Lighthouse (Desktop, 2026-12-03): Performance 100, Accessibility 100, Best Practices 100, SEO 60. Single run, main page only (not results state), on a unique Vercel deployment URL behind Deployment Protection; it redirected to Vercel SSO and sent X-Robots-Tag: noindex. The tested URL redirected to Vercel login, so it is unconfirmed whether the run measured the app or the login page; a rerun on the public production domain is pending. These results have not been re-verified on the public production domain. The “Page is blocked from indexing” SEO audit failed because Vercel adds noindex to deployment URLs. No robots or noindex rule exists in the repo (app/, public/, next.config.ts, vercel.json). No code fix was made; SEO on the production domain is untested.
 - [ ] Bundle size check (not started)
 - [ ] Promptfoo eval automation on prompt/review changes (not started)
 

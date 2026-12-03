@@ -52,6 +52,10 @@ The browser sends file paths, file contents, and an optional change description 
 - **Accessibility:** axe checks run against empty and results states, and keyboard checks verify visible focus and control operation in [e2e/accessibility.spec.ts](e2e/accessibility.spec.ts).
 - **CI:** GitHub Actions runs lint, build, unit tests, and coverage in a checks job, then installs Chromium and runs the E2E suite in a separate job. The Playwright report is uploaded on failure. See [.github/workflows/ci.yml](.github/workflows/ci.yml).
 
+## Lighthouse results
+
+**Lighthouse (Desktop, 2026-12-03):** Performance 100, Accessibility 100, Best Practices 100, SEO 60. Single main-page run (not results state) on a protected unique Vercel deployment URL; it redirected to Vercel login, so it is unconfirmed whether Lighthouse measured the app or the login page. The SEO “Page is blocked from indexing” failure reflects Vercel's `X-Robots-Tag: noindex`; no code fix was made. The public production domain has not been verified; rerun pending. Full details: [STATUS.md](STATUS.md). No live production URL is listed.
+
 ## Eval results
 
 The fake matrix and unit tests are repeatable. Gemini evals are subject to model and quota variance, so the numbers below are baselines rather than guarantees.
@@ -83,8 +87,8 @@ Full scoring rules, pooled repeats, per-case numbers, raw JSON, and the invalida
 
 - Gemini output can vary across repeated runs; cases 06, 07, 08, 11, and 19 have unstable evidence in recorded repeat sets.
 - The project uses a fixed default project context rather than configurable team rule packs.
-- No live URL or hosted deployment is claimed here.
-- Lighthouse, bundle-size checks, and Promptfoo automation on prompt/review changes are not complete.
+- No live production URL is listed.
+- The protected-deployment Lighthouse result is recorded above; a production-domain rerun is pending. Bundle-size checks and Promptfoo automation on prompt/review changes remain deferred.
 - GitHub App and account/history features are not implemented.
 
 ## Setup
@@ -168,7 +172,8 @@ The eval provider reads `GEMINI_API_KEY` from `.env.local`. Use a different outp
 ## Roadmap
 
 - **Completed:** v0-v3.1 review pipeline and parser hardening; v7 E2E, axe, keyboard, and CI checks.
-- **Deferred:** Lighthouse 90+; bundle-size check; Promptfoo automation on prompt or review pipeline changes.
+- **Recorded, pending:** Lighthouse measurement on a protected unique deployment; public production-domain rerun pending (see [Lighthouse results](#lighthouse-results)).
+- **Deferred:** bundle-size check; Promptfoo automation on prompt or review pipeline changes.
 - **Next product versions:** GitHub PR review input (v4), GitHub App posting (v5), accounts/history/rule packs (v6), and a deployment live-link pass (v8).
 
 ## Security / known advisories
@@ -224,4 +229,4 @@ The commands and variables below are checked against [package.json](package.json
 | `NODE_ENV=development` | Next.js/framework variable; verified in route and config | Guards the fake backend |
 | `PROMPTFOO_DISABLE_TELEMETRY=1` | verified in eval documentation | Disables Promptfoo telemetry |
 
-Not verified here: a live/deployed URL, Lighthouse score, bundle-size threshold, Promptfoo CI automation, any GitHub App environment variables, and hosted review storage.
+Not verified here: a public production URL or Lighthouse results on the public production domain, bundle-size threshold, Promptfoo CI automation, any GitHub App environment variables, and hosted review storage.
