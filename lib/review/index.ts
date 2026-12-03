@@ -164,6 +164,7 @@ function mergeLinterFindings(...groups: LinterFinding[][]) {
 
 export { ReviewError, type ReviewErrorCode } from "./gemini";
 export type { DroppedFinding, DropReason } from "./postprocess";
+export type { SkippedPullRequestFile } from "./pull-request-diff";
 export type { LinterFinding } from "./prompt";
 export type { LinterDiagnostic, LinterRun } from "./linter";
 export { GitHubApiClient, GitHubApiError, parsePullRequestUrl } from "./github";

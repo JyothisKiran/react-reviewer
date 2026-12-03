@@ -25,9 +25,9 @@ export function excerptFor(finding: Pick<Finding, "line" | "endLine">, content: 
   });
 }
 
-type Props = { finding: Finding; fileContent?: string };
+type Props = { finding: Finding; fileContent?: string; githubLineUrl?: string };
 
-export function FindingCard({ finding, fileContent }: Props) {
+export function FindingCard({ finding, fileContent, githubLineUrl }: Props) {
   const [showCode, setShowCode] = useState(false);
   const id = useId();
   const rows = fileContent === undefined ? null : excerptFor(finding, fileContent);
@@ -43,7 +43,19 @@ export function FindingCard({ finding, fileContent }: Props) {
         <span aria-hidden="true">·</span>
         <span>{humanize(finding.kind)}</span>
         <span aria-hidden="true">·</span>
-        <span>{lineLabel(finding)}</span>
+        {githubLineUrl ? (
+          <a
+            href={githubLineUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`View ${finding.file} ${lineLabel(finding)} on GitHub`}
+            className="font-bold text-pencil underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pencil"
+          >
+            {lineLabel(finding)}
+          </a>
+        ) : (
+          <span>{lineLabel(finding)}</span>
+        )}
       </p>
       <h5 id={`${id}-title`} className="mt-2 text-base font-bold">{finding.title}</h5>
 
