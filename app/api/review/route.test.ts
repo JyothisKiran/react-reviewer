@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { REVIEW_TIMEOUT_MS } from "@/lib/review/config";
 import { ReviewError, reviewFiles, type ReviewResult } from "@/lib/review";
-import { maxDuration, POST } from "./route";
+import { maxDuration, MAX_REQUEST_BODY_BYTES, POST } from "./route";
 
 vi.mock("@/lib/review", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/review")>()),
@@ -9,9 +9,20 @@ vi.mock("@/lib/review", async (importOriginal) => ({
 }));
 
 const mockedReview = vi.mocked(reviewFiles);
+let ipSequence = 0;
 
-function post(body: unknown) {
-  return POST(new Request("http://localhost/api/review", { method: "POST", body: JSON.stringify(body) }));
+function post(body: unknown, clientIp?: string) {
+  const ip = clientIp ?? `198.51.100.${++ipSequence}`;
+  return POST(new Request("http://localhost/api/review", {
+    method: "POST",
+    headers: { "x-forwarded-for": ip },
+    body: JSON.stringify(body),
+  }));
+}
+
+function postRaw(body: string, clientIp?: string) {
+  const headers = clientIp ? { "x-forwarded-for": clientIp } : undefined;
+  return POST(new Request("http://localhost/api/review", { method: "POST", headers, body }));
 }
 
 const file = { path: "src/a.ts", content: "const a = 1;" };
@@ -81,11 +92,57 @@ describe("POST /api/review", () => {
     expect(mockedReview).not.toHaveBeenCalled();
   });
 
+  it("rejects a request exceeding the streaming byte cap without Content-Length", async () => {
+    const body = JSON.stringify({ files: [{ path: "a.ts", content: "x".repeat(MAX_REQUEST_BODY_BYTES) }] });
+    const request = new Request("http://localhost/api/review", { method: "POST", body });
+    expect(request.headers.has("content-length")).toBe(false);
+
+    const res = await POST(request);
+    expect(res.status).toBe(413);
+    expect((await res.json()).error).toContain("request body is too large");
+    expect(mockedReview).not.toHaveBeenCalled();
+  });
+
+  it("rejects file content above the 200,000-character limit", async () => {
+    const res = await post({ files: [{ path: "a.ts", content: "x".repeat(200_001) }] });
+    expect(res.status).toBe(413);
+    expect((await res.json()).error).toContain("too large to review together");
+    expect(mockedReview).not.toHaveBeenCalled();
+  });
+
+  it("rejects malformed JSON with a generic client error", async () => {
+    const res = await postRaw("{ malformed: SECRET_MODEL_OUTPUT }");
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("The request body must be valid JSON.");
+    expect(mockedReview).not.toHaveBeenCalled();
+  });
+
+  it("shares a safe fallback rate-limit bucket when the trusted IP header is missing", async () => {
+    mockedReview.mockResolvedValue(result);
+    const res = await postRaw(JSON.stringify({ files: [file] }));
+    expect(res.status).toBe(200);
+    expect(mockedReview).toHaveBeenCalledOnce();
+  });
+
+  it("returns a generic 429 with Retry-After after the per-IP limit", async () => {
+    mockedReview.mockResolvedValue(result);
+    const clientIp = "198.51.100.220";
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      expect((await post({ files: [file] }, clientIp)).status).toBe(200);
+    }
+
+    const res = await post({ files: [file] }, clientIp);
+    expect(res.status).toBe(429);
+    expect(res.headers.get("retry-after")).toBe("600");
+    expect((await res.json()).error).toBe("Too many review requests. Please wait before trying again.");
+    expect(mockedReview).toHaveBeenCalledTimes(10);
+  });
+
   it.each([
     [new ReviewError("quota-exhausted", "x", { status: 429 }), 429, "used up its quota"],
     [new ReviewError("rate-limited", "x", { status: 429, retryAfterSeconds: 30 }), 429, "about 30 seconds"],
     [new ReviewError("rejected", "x", { status: 403 }), 502, "rejected the API key"],
-    [new ReviewError("missing-api-key", "x"), 500, "Add GEMINI_API_KEY"],
+    [new ReviewError("missing-api-key", "x"), 500, "Set GEMINI_API_KEY"],
     [new ReviewError("timeout", "x"), 504, "took too long"],
     [new Error("bug"), 500, "Something went wrong"],
   ])("explains failures and what to do next %#", async (error, status, message) => {
@@ -93,5 +150,25 @@ describe("POST /api/review", () => {
     const res = await post({ files: [file] });
     expect(res.status).toBe(status);
     expect((await res.json()).error).toContain(message);
+  });
+
+  it("never returns credentials, stacks, or raw model output in error bodies", async () => {
+    const markers = ["FAKE_API_KEY_DO_NOT_LEAK", "FAKE_STACK_TRACE_DO_NOT_LEAK", "FAKE_RAW_MODEL_OUTPUT_DO_NOT_LEAK"];
+    mockedReview.mockRejectedValue(new Error(markers.join("\n")));
+    const response = await post({ files: [file] });
+    const errorBody = await response.text();
+
+    expect(response.status).toBe(500);
+    for (const marker of markers) expect(errorBody).not.toContain(marker);
+  });
+
+  it("does not return provider error details in error bodies", async () => {
+    const markers = ["FAKE_API_KEY_DO_NOT_LEAK", "FAKE_STACK_TRACE_DO_NOT_LEAK", "FAKE_RAW_MODEL_OUTPUT_DO_NOT_LEAK"];
+    mockedReview.mockRejectedValue(new ReviewError("rejected", markers.join("\n"), { status: 500 }));
+    const response = await post({ files: [file] });
+    const errorBody = await response.text();
+
+    expect(response.status).toBe(502);
+    for (const marker of markers) expect(errorBody).not.toContain(marker);
   });
 });

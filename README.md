@@ -105,6 +105,21 @@ Use Node.js 22 from [.nvmrc](.nvmrc), npm, and a Gemini API key.
 
    Keep this key private. `.env.local` is gitignored; the key is read by the server and is not sent to the browser.
 
+## Public deployment
+
+Set this required server-side environment variable in the hosting provider:
+
+| Variable | Required | Notes |
+|---|---|---|
+| `GEMINI_API_KEY` | Yes | Gemini API key; never expose it to browser code or commit it. |
+| `E2E_FAKE_GEMINI` | No | Local Playwright-only switch. Do not set it in production; the fake backend is additionally gated on `NODE_ENV=development`. |
+
+The review route caps request bodies at 1.5 MiB while reading them and independently enforces the 200,000-character total file-content limit. It allows 10 requests per client IP in a fixed 10-minute window and responds with `429` plus `Retry-After` when the limit is reached. On Vercel, the route reads `x-forwarded-for`; [Vercel documents that it overwrites this header to prevent IP spoofing](https://vercel.com/docs/headers/request-headers). Requests without that header share a conservative fallback bucket.
+
+The limiter is in-memory and is only a best-effort speed bump on serverless hosts: instances do not share counters, instances can restart, and traffic can be spread across instances. It is not production-grade abuse or cost protection. For reliable shared limits on Vercel, use a shared store such as Upstash Redis or configure Vercel Firewall rate limiting.
+
+The app does not set a Gemini spending cap. Configure an appropriately low Gemini/API project quota where available and billing budgets/alerts in the Google project that owns the key; billing budget alerts are not a hard spending stop. Do not rely on this app's in-memory IP limiter to cap API charges.
+
 ## Run locally
 
 ```sh
