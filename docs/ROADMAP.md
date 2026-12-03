@@ -94,13 +94,8 @@ Done when: a signed-in user sees their history, edits rules, and the rules chang
 Done when: CI is green on main.
 
 ## v8: Ship
-- README with:
-  - the problem it solves
-  - an architecture diagram
-  - the eval results table from gem-original to the latest version
-  - trade-offs, privacy note and what's next
-  - "started as a Gemini Gem"
-- Install the GitHub App on this repo so the reviewer reviews its own PRs.
-- Draft a write-up in docs/ titled "What I learned measuring an AI code reviewer".
-- The v8 demo GIF and live deployment evidence are skipped by choice: this is a portfolio project; the hosted deployment on Vercel's free tier is behind Vercel login, so it isn't publicly accessible; users can run locally with their own Gemini API key. Screenshot capture is included in the skipped live deployment evidence.
+- README with the problem, architecture diagram, eval results table, trade-offs, privacy note, next steps, and "started as a Gemini Gem": done.
+- Install the GitHub App on this repo so the reviewer reviews its own PRs: skipped; depends on v5 (GitHub App), which is not started, and the hosted deployment is not public.
+- Project retrospective ("What I learned measuring an AI code reviewer"): done in [README.md](../README.md#what-i-learned).
+- Demo GIF and live deployment evidence, including screenshot capture: skipped by choice; this is a portfolio project, the hosted Vercel free-tier deployment is behind login and not publicly accessible, and users can run locally with their own Gemini API key.
 Done when: all non-skipped v8 items above are complete.

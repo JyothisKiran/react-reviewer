@@ -74,10 +74,10 @@ Full scoring rules, pooled repeats, per-case numbers, raw JSON, and the invalida
 
 1. **Read eval results per case, not by headline score.** Prompt tuning moved the overall score, but repeat runs showed some cases were stable misses (07, 08) and others flipped between passes and failures (06, 11, 19). The baseline is 52/60 caught, and I treat it as a number to beat rather than a grade.
 2. **A linter eval only counts if it uses the production loader.** Promptfoo resolved the TypeScript parser import to `undefined` and fell back to Espree, which produced parse errors and false unused-import findings. I invalidated that run, re-ran it, and kept the old rows in a labelled section.
-3. **Cold imports can look like slow tests.** A parser-unavailable test timed out at 5 seconds because ESLint and its plugins were imported inside the test timer. Moving the import to suite setup fixed it without raising the timeout, and I confirmed the cause by running the test in isolation first.
-4. **Cancellation has to agree at every layer.** The Cancel button, the abort signal reaching the model request, the route exiting quietly, and a Playwright check that the fake backend actually saw the abort all had to line up before cancel-then-resubmit was safe.
-5. **Test-only code must be impossible in production.** The fake Gemini backend is gated on development plus a server-only flag, and I verify it by grepping the production build for a unique marker string instead of trusting the gate.
-6. **Automated checks find real problems.** Axe flagged severity badges at 2.62:1 to 3.40:1 contrast. I fixed the colors, kept severity readable from the text label, and re-ran axe and the keyboard tests. Those checks catch a class of issues, but they don't prove the UI is fully accessible.
+3. **Cancellation has to agree at every layer.** The Cancel button, the abort signal reaching the model request, the route exiting quietly, and a Playwright check that the fake backend actually saw the abort all had to line up before cancel-then-resubmit was safe.
+4. **Test-only code must be impossible in production.** The fake Gemini backend is gated on development plus a server-only flag, and I verify it by grepping the production build for a unique marker string instead of trusting the gate.
+5. **Automated checks find real problems.** Axe flagged severity badges at 2.62:1 to 3.40:1 contrast. I fixed the colors, kept severity readable from the text label, and re-ran axe and the keyboard tests. Those checks catch a class of issues, but they don't prove the UI is fully accessible.
+6. **Treat PR titles, descriptions and diffs as untrusted data in the prompt, and build GitHub API URLs only from parsed owner, repo and number, so user input never decides where the server connects.**
 
 ## Known limitations
 
@@ -177,7 +177,7 @@ The eval provider reads `GEMINI_API_KEY` from `.env.local`. Use a different outp
 - **Lighthouse:** not applicable: the deployment is not public (Vercel login on the free tier); historical measurement and caveats are in [STATUS.md](STATUS.md).
 - **Deferred:** bundle-size check; Promptfoo automation on prompt or review pipeline changes.
 - **Not started:** GitHub App posting (v5), accounts/history/rule packs (v6).
-- **Skipped by choice (v8):** The v8 demo GIF and live deployment evidence are skipped by choice: this is a portfolio project; the hosted deployment on Vercel's free tier is behind Vercel login, so it isn't publicly accessible; users can run locally with their own Gemini API key.
+- **v8:** README and retrospective are complete; the GitHub App installation is skipped because v5 is not started and the hosted deployment is not public. The demo GIF and live deployment evidence are skipped by choice: this is a portfolio project, the Vercel free-tier deployment is behind login, and users can run locally with their own Gemini API key. The retrospective is in [What I learned](#what-i-learned).
 
 ## Dependency audit
 
