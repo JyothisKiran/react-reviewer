@@ -26,9 +26,13 @@ flowchart LR
 
 The browser sends file paths, file contents, and an optional change description to the review route. The route runs ESLint locally, builds the prompt, calls Gemini for structured JSON, validates and retries the response, grounds findings against the uploaded added lines, deduplicates model findings against linter findings, and returns sorted review cards.
 
+The alternate PR mode accepts a strict public GitHub pull request URL. The server fetches the PR metadata and changed-file patches through the GitHub REST API; review is diff-only, ESLint is off, and findings link to the new-file line at the PR head commit.
+
 ## What it does
 
 - Accepts up to 30 files or 200,000 total characters, plus an optional pasted snippet or change description.
+- Reviews public GitHub pull requests by URL using changed-file patches, with the same 30-file and 200,000-character limits.
+- Reports skipped or truncated PR files and why; PR reviews are diff-only, so ESLint is off in this mode.
 - Runs TypeScript ESLint, React Hooks, and JSX accessibility rules locally.
 - Calls Gemini with Zod-backed structured output and a 100-second review budget.
 - Shows severity, category, kind, title, evidence, explanation, fix, and optional suggested code.
@@ -36,11 +40,11 @@ The browser sends file paths, file contents, and an optional change description 
 
 ## How it's tested
 
-- **Unit and component tests:** Vitest plus React Testing Library cover file limits, the review pipeline, postprocessing, UI cards, and route behavior. Gemini is faked in tests.
+- **Unit and component tests:** 24 Vitest files and 163 tests passed. Vitest plus React Testing Library cover file limits, the review pipeline, postprocessing, UI cards, and route behavior. Gemini and GitHub are faked in tests.
 - **Coverage gate:** `npm run test:coverage` enforces 85% statements, 77% branches, 79% functions, and 88% lines in [vitest.config.mts](vitest.config.mts).
 - **Eval matrix:** a fake-model 30-case matrix exercises the production `reviewFiles` and linter path under Promptfoo. The matrix and parser-loader checks are in [promptfoo.linter-matrix.yaml](promptfoo.linter-matrix.yaml), [promptfoo.linter-loader.yaml](promptfoo.linter-loader.yaml), and [evals/linter-matrix.provider.ts](evals/linter-matrix.provider.ts).
-- **E2E:** Playwright Chromium tests cover snippets, uploads, filtering, Markdown copy, API errors, file limits, cancellation, resubmission, and keyboard flows in [e2e/review-flows.spec.ts](e2e/review-flows.spec.ts).
-- **Accessibility:** axe checks run against empty and results states, and keyboard checks verify visible focus and control operation in [e2e/accessibility.spec.ts](e2e/accessibility.spec.ts).
+- **E2E:** 23 Playwright Chromium tests passed in each of three consecutive CI-mode runs (one worker, no retries). They cover file and public-PR review, saved GitHub/Gemini fixtures, Markdown copy, errors, cancellation, resubmission, and mode switching in [e2e/](e2e/).
+- **Accessibility:** axe checks cover empty and results states in both modes; keyboard checks verify visible focus, PR submission/cancel/resubmission, line links, and Markdown copy in [e2e/](e2e/).
 - **CI:** GitHub Actions runs lint, build, unit tests, and coverage in a checks job, then installs Chromium and runs the E2E suite in a separate job. The Playwright report is uploaded on failure. See [.github/workflows/ci.yml](.github/workflows/ci.yml).
 
 ## Lighthouse results
@@ -49,7 +53,7 @@ The browser sends file paths, file contents, and an optional change description 
 
 ## Eval results
 
-The fake matrix and unit tests are repeatable. Gemini evals are subject to model and quota variance, so the numbers below are baselines rather than guarantees.
+The fake matrix and unit tests are repeatable. Gemini evals are subject to model and quota variance, so the numbers below are baselines rather than guarantees. The existing file-review prompt and its eval results are unchanged; PR mode has no Promptfoo evals.
 
 | version / run | recall | false-positive rate | notes |
 |---|---:|---:|---|
@@ -108,9 +112,13 @@ Set this required server-side environment variable in the hosting provider:
 | Variable | Required | Notes |
 |---|---|---|
 | `GEMINI_API_KEY` | Yes | Gemini API key; never expose it to browser code or commit it. |
+| `GITHUB_TOKEN` | No | Optional server-side token for read-only access to public GitHub data and a higher API rate limit. Never use a `NEXT_PUBLIC_` prefix. |
 | `E2E_FAKE_GEMINI` | No | Local Playwright-only switch. Do not set it in production; the fake backend is additionally gated on `NODE_ENV=development`. |
+| `E2E_FAKE_GITHUB` | No | Local Playwright-only fake GitHub client. Server-side and additionally gated on `NODE_ENV=development`; do not set it in production. |
 
 The review route caps request bodies at 1.5 MiB while reading them and independently enforces the 200,000-character total file-content limit. It allows 10 requests per client IP in a fixed 10-minute window and responds with `429` plus `Retry-After` when the limit is reached. On Vercel, the route reads `x-forwarded-for`; [Vercel documents that it overwrites this header to prevent IP spoofing](https://vercel.com/docs/headers/request-headers). Requests without that header share a conservative fallback bucket.
+
+Public PR review uses at most four GitHub REST API calls: one PR metadata request and up to three changed-file pages. Unauthenticated GitHub access is limited to 60 requests per hour per IP. The optional `GITHUB_TOKEN` can raise that limit; the app uses it only server-side for public read requests. No GitHub login, OAuth, or GitHub App is used.
 
 The limiter is in-memory and is only a best-effort speed bump on serverless hosts: instances do not share counters, instances can restart, and traffic can be spread across instances. It is not production-grade abuse or cost protection. For reliable shared limits on Vercel, use a shared store such as Upstash Redis or configure Vercel Firewall rate limiting.
 
@@ -122,7 +130,7 @@ The app does not set a Gemini spending cap. Configure an appropriately low Gemin
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). The app accepts up to 30 files and 200,000 characters per review. It skips unsupported files, dependency/build directories, and `package-lock.json`.
+Open [http://localhost:3000](http://localhost:3000). File review accepts up to 30 files and 200,000 characters. For PR review, switch to **GitHub pull request** and paste a public URL in the form `https://github.com/{owner}/{repo}/pull/{number}`. PR mode reviews available patches only, skips removed, unsupported, binary, lock, and generated files, reports truncation, and does not run ESLint. Findings link to the changed file at the PR head commit. Both review modes retain the server's request-body and per-IP limits.
 
 ## Tests and evals
 
@@ -140,10 +148,12 @@ Playwright E2E tests run against a local development server with a deterministic
 npm run test:e2e
 ```
 
-The test runner sets the server-only `E2E_FAKE_GEMINI` flag for its development server and does not
-provide a Gemini API key. The route also requires `NODE_ENV` to be `development`; Next.js replaces
-that condition with `false` in production builds, so setting the flag cannot enable the fake backend
-in a production build. Fake backend code and the E2E directory are excluded from coverage thresholds.
+The test runner sets the server-only `E2E_FAKE_GEMINI` and `E2E_FAKE_GITHUB` flags for its development
+server and does not provide a Gemini API key. E2E uses saved fixtures and makes no live GitHub or
+Gemini calls. The route also requires `NODE_ENV` to be `development`; Next.js replaces that condition
+with `false` in production builds, so the flags cannot enable either fake backend in production.
+Both unique fake-backend markers were absent from the production `.next` build. Fake backend code and
+the E2E directory are excluded from coverage thresholds.
 
 The parser-loader check exercises the linter through Promptfoo without calling Gemini:
 
@@ -163,10 +173,10 @@ The eval provider reads `GEMINI_API_KEY` from `.env.local`. Use a different outp
 
 ## Roadmap
 
-- **Completed:** v0-v3.1 review pipeline and parser hardening; v7 E2E, axe, keyboard, and CI checks.
+- **Completed:** v0-v4 review pipeline, including public GitHub PR review; v7 E2E, axe, keyboard, and CI checks.
 - **Lighthouse:** not applicable: the deployment is not public (Vercel login on the free tier); historical measurement and caveats are in [STATUS.md](STATUS.md).
 - **Deferred:** bundle-size check; Promptfoo automation on prompt or review pipeline changes.
-- **Not started:** GitHub PR review input (v4), GitHub App posting (v5), accounts/history/rule packs (v6).
+- **Not started:** GitHub App posting (v5), accounts/history/rule packs (v6).
 - **Skipped by choice (v8):** The v8 demo GIF and live deployment evidence are skipped by choice: this is a portfolio project; the hosted deployment on Vercel's free tier is behind Vercel login, so it isn't publicly accessible; users can run locally with their own Gemini API key.
 
 ## Dependency audit
@@ -192,7 +202,7 @@ The review pipeline lives in `lib/review/`:
 
 The server sends annotated file contents and the optional change description to Gemini, along with configured project context and locally generated linter findings. This app does not save submitted content or reviews server-side. The API key stays server-side.
 
-On the free Gemini tier, Google's terms may allow submitted content to be used to improve its products; check Google's current terms for your tier. Do not submit confidential client or company code unless authorized.
+On the free Gemini tier, Google's terms may allow submitted content to be used to improve its products; check Google's current terms for your tier. PR titles, descriptions, and selected diff content are also sent to Gemini for review. Do not submit confidential client or company code unless authorized.
 
 ## Verified commands and environment
 
@@ -218,7 +228,9 @@ The commands and variables below are checked against [package.json](package.json
 | variable | status | use |
 |---|---|---|
 | `GEMINI_API_KEY` | verified | Required by the review route and eval provider; server/eval-side only |
-| `E2E_FAKE_GEMINI=1` | verified | Development-only gated fake backend in Playwright |
+| `GITHUB_TOKEN` | optional | Server-only token for read-only public GitHub data |
+| `E2E_FAKE_GEMINI=1` | verified | Development-only gated fake Gemini backend in Playwright |
+| `E2E_FAKE_GITHUB=1` | verified | Development-only gated fake GitHub client in Playwright |
 | `NODE_ENV=development` | Next.js/framework variable; verified in route and config | Guards the fake backend |
 | `PROMPTFOO_DISABLE_TELEMETRY=1` | verified in eval documentation | Disables Promptfoo telemetry |
 

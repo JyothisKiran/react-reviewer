@@ -7,6 +7,8 @@
 - CI (ci.yml), coverage thresholds (85/77/79/88)
 - typescript-eslint bumped to 8.74.0
 - Playwright setup + gated fake backend (E2E_FAKE_GEMINI, dev-only, server-only; marker grep on .next = absent)
+- v4 public GitHub PR review: URL parsing, GitHub REST client, diff-grounded review, separate untrusted-data prompt, PR UI, notices, generic errors, and head-commit line links. No GitHub login/OAuth/App; optional server-only GITHUB_TOKEN is for read-only public data.
+- v4 verification (2026-12-03): 24 Vitest files / 163 tests passed; all 23 E2E tests passed in each of 3 CI-mode runs (one worker, no retries); PR empty/results axe checks and keyboard flow passed; both fake-backend markers absent from `.next`.
 - v7 E2E flows, axe/keyboard checks, Chromium CI job, and coverage gate verified 2026-12-02; 9 consecutive green CI workflow runs overall (E2E job passed in run #9). Evidence: [e2e/](e2e/), [.github/workflows/ci.yml](.github/workflows/ci.yml), [vitest.config.mts](vitest.config.mts)
 - postcss-selector-parser override (Change 2) + README dependency-audit section + evals/RESULTS.md note
 
@@ -18,7 +20,7 @@
   - Historical Lighthouse (Desktop, 2026-12-03): Performance 100, Accessibility 100, Best Practices 100, SEO 60. Single run, main page only (not results state), on a unique Vercel deployment URL behind Deployment Protection; it redirected to Vercel SSO and sent `X-Robots-Tag: noindex`. It is unconfirmed whether Lighthouse measured the app or the login page. The “Page is blocked from indexing” SEO audit failed because Vercel adds noindex to deployment URLs. No robots or noindex rule exists in the repo (`app/`, `public/`, `next.config.ts`, `vercel.json`). No code fix was made; SEO on the public site is not applicable because the deployment is not public.
 - Hosted deployment: The hosted deployment on Vercel's free tier is behind Vercel login, so it isn't publicly accessible. To try the app, run it locally with your own Gemini API key.
 - The v8 demo GIF and live deployment evidence are skipped by choice: this is a portfolio project; the hosted deployment on Vercel's free tier is behind Vercel login, so it isn't publicly accessible; users can run locally with their own Gemini API key.
-- v4-v6: not started.
+- v5-v6: not started.
 - [ ] Bundle size check — deferred: optional.
 - [ ] Promptfoo eval automation on prompt/review changes — deferred: it calls real Gemini and costs quota.
 
