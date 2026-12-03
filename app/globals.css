@@ -2,10 +2,10 @@
 @plugin "@tailwindcss/typography";
 
 @theme inline {
-  --color-ink: #14213d;
-  --color-paper: #f4f6f9;
+  --color-ink: #182230;
+  --color-paper: #f7f7f5;
   --color-sheet: #ffffff;
-  --color-rule: #d6dde8;
+  --color-rule: #d9dce2;
   --color-pencil: #2b50aa;
   --color-highlight: #fff4b8;
   /* Severity colours: always paired with a text label. Each is at least 5.3:1 with white text. */
@@ -16,4 +16,12 @@
   --color-sev-suggestion: #4b5563;
   --font-sans: var(--font-atkinson), system-ui, sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+  --text-display: 2rem;
+  --text-display--line-height: 1.15;
+  --container-app: 80rem;
+  --spacing-page: clamp(1rem, 3vw, 2rem);
+  --spacing-section: 2rem;
+  --radius-control: 0.625rem;
+  --radius-panel: 0.875rem;
+  --shadow-panel: 0 1px 2px rgb(24 34 48 / 0.06), 0 8px 24px rgb(24 34 48 / 0.04);
 }

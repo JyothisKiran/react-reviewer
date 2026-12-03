@@ -198,13 +198,15 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-paper text-ink">
       <header className="border-b border-rule bg-sheet">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-baseline justify-between gap-2 px-6 py-5">
-          <h1 className="text-2xl font-bold">React Reviewer</h1>
-          <p className="text-ink/70">Senior-level code review for React and TypeScript files.</p>
+        <div className="mx-auto flex max-w-app flex-col gap-1 px-page py-6 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+          <h1 className="text-display font-bold tracking-tight">React Reviewer</h1>
+          <p className="max-w-prose text-sm text-ink/70 sm:text-base">
+            Senior-level code review for React and TypeScript files.
+          </p>
         </div>
       </header>
 
-      <main className="mx-auto grid max-w-6xl gap-8 px-6 py-8 lg:grid-cols-[380px_minmax(0,1fr)]">
+      <main className="mx-auto grid max-w-app gap-section px-page py-8 sm:py-10 lg:grid-cols-[minmax(18rem,0.78fr)_minmax(0,1.22fr)] lg:gap-12">
         <div className="flex flex-col gap-6">
           <fieldset disabled={reviewing} className="flex flex-wrap gap-x-5 gap-y-2">
             <legend className="mb-2 font-bold">Review input</legend>
