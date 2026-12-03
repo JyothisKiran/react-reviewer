@@ -28,7 +28,9 @@ export function createFakeGeminiClient(): GeminiClient {
           await waitForAbort(params.config?.abortSignal, HOLD_FIXTURES[holdFixture as keyof typeof HOLD_FIXTURES]);
         }
 
-        const { file, line, evidence } = firstAddedLine(prompt);
+        const prDiff = prompt.match(/<untrusted_diff_json>\s*([\s\S]*?)\s*<\/untrusted_diff_json>/);
+        const reviewText = prDiff ? parsePromptDiff(prDiff[1]) : prompt;
+        const { file, line, evidence } = firstAddedLine(reviewText);
         return {
           text: JSON.stringify({
             summary: "Deterministic fake review for browser tests.",
@@ -56,6 +58,12 @@ export function createFakeGeminiClient(): GeminiClient {
       },
     },
   };
+}
+
+function parsePromptDiff(json: string): string {
+  const diff: unknown = JSON.parse(json);
+  if (typeof diff === "string") return diff;
+  throw new Error("The E2E fake Gemini backend could not read the PR diff.");
 }
 
 function firstAddedLine(prompt: string) {

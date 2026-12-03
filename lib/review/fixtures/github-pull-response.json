@@ -1,0 +1,12 @@
+{
+  "title": "Handle empty input",
+  "body": "Reject empty input before parsing.",
+  "head": {
+    "sha": "0123456789abcdef0123456789abcdef01234567"
+  },
+  "base": {
+    "repo": {
+      "private": false
+    }
+  }
+}

@@ -2,20 +2,23 @@
 
 import { useState } from "react";
 import type { SourceFile } from "@/lib/files";
-import type { ReviewResult } from "@/lib/review";
+import type { PullRequestReviewResult, ReviewResult } from "@/lib/review";
 import { SEVERITIES, type Severity } from "@/lib/review/constants";
 import { countBySeverity, groupByFile, humanize, SEVERITY_LABEL } from "@/lib/review/format";
+import { buildGitHubLineUrl } from "@/lib/review/pull-request-link";
 import { FindingCard } from "./FindingCard";
 import { LinterResults } from "./LinterResults";
 import { ModelText } from "./ModelText";
+import { PullRequestNotices } from "./PullRequestNotices";
 import { SeverityBadge } from "./SeverityBadge";
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pencil";
 
-type Props = { result: ReviewResult; files: SourceFile[] };
+type Props = { result: ReviewResult | PullRequestReviewResult; files: SourceFile[] };
 
 export function ReviewResults({ result, files }: Props) {
   const { review, dropped } = result;
+  const pullRequest = "mode" in result ? result : undefined;
   const hasLinterOutput = result.linter.findings.length > 0 || result.linter.diagnostics.length > 0;
   const [hidden, setHidden] = useState<ReadonlySet<Severity>>(new Set());
 
@@ -35,6 +38,13 @@ export function ReviewResults({ result, files }: Props) {
 
   return (
     <div className="flex flex-col gap-8">
+      {pullRequest && (
+        <PullRequestNotices
+          skippedFiles={pullRequest.skippedFiles}
+          notices={pullRequest.notices}
+          truncated={pullRequest.truncated}
+        />
+      )}
       <section aria-labelledby="summary-heading">
         <h3 id="summary-heading" className="sr-only">Summary</h3>
         <dl className="flex flex-wrap gap-x-6 gap-y-1">
@@ -99,7 +109,15 @@ export function ReviewResults({ result, files }: Props) {
                 <ul className="flex flex-col gap-3">
                   {group.findings.map((finding, i) => (
                     <li key={`${finding.line}-${i}`}>
-                      <FindingCard finding={finding} fileContent={contents.get(finding.file)} />
+                      <FindingCard
+                        finding={finding}
+                        fileContent={contents.get(finding.file)}
+                        githubLineUrl={
+                          pullRequest
+                            ? buildGitHubLineUrl(pullRequest.pullRequest, finding.file, finding.line) ?? undefined
+                            : undefined
+                        }
+                      />
                     </li>
                   ))}
                 </ul>

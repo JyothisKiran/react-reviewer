@@ -1,6 +1,11 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_PROJECT_CONTEXT, PROMPT_FILES, type ProjectContext } from "./config";
+import {
+  DEFAULT_PROJECT_CONTEXT,
+  PROMPT_FILES,
+  PULL_REQUEST_PROMPT_FILES,
+  type ProjectContext,
+} from "./config";
 
 export type LinterFinding = { file: string; line: number; rule: string; message: string };
 
@@ -9,6 +14,14 @@ export type PromptInput = {
   /** "Describe the change": the first line becomes the PR title, the rest the description. */
   change?: string;
   linter?: LinterFinding[];
+  teamRules?: string;
+  projectContext?: Partial<ProjectContext>;
+};
+
+export type PullRequestPromptInput = {
+  title: string;
+  description: string | null;
+  annotatedDiff: string;
   teamRules?: string;
   projectContext?: Partial<ProjectContext>;
 };
@@ -64,4 +77,27 @@ export function buildPrompt(input: PromptInput): BuiltPrompt {
   });
 
   return { system: readPrompt(PROMPT_FILES.system).trim(), user: user.trim() };
+}
+
+export function buildPullRequestPrompt(input: PullRequestPromptInput): BuiltPrompt {
+  const context = { ...DEFAULT_PROJECT_CONTEXT, ...input.projectContext };
+  const user = fillTemplate(readPrompt(PULL_REQUEST_PROMPT_FILES.user), {
+    prMetadataJson: serializeUntrustedJson({ title: input.title, description: input.description }),
+    diffJson: serializeUntrustedJson(input.annotatedDiff),
+    reactVersion: context.reactVersion,
+    compilerEnabled: context.compilerEnabled ? "enabled" : "disabled",
+    tsStrict: context.tsStrict ? "yes" : "no",
+    stateLibs: context.stateLibs,
+    framework: context.framework,
+    testStack: context.testStack,
+    teamRules: input.teamRules?.trim() || NONE,
+  });
+
+  return { system: readPrompt(PULL_REQUEST_PROMPT_FILES.system).trim(), user: user.trim() };
+}
+
+function serializeUntrustedJson(value: unknown): string {
+  return JSON.stringify(value, null, 2).replace(/[<>&\u2028\u2029]/g, (character) =>
+    `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
 }

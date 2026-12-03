@@ -61,3 +61,124 @@ describe("Home review flow", () => {
     expect(screen.getByRole("button", { name: "Cancel review" })).toBeInTheDocument();
   });
 });
+
+describe("Home pull request review flow", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  async function enterPullRequest(user: ReturnType<typeof userEvent.setup>, url: string) {
+    await user.click(screen.getByRole("radio", { name: "GitHub pull request" }));
+    await user.type(screen.getByRole("textbox", { name: "GitHub pull request URL" }), url);
+  }
+
+  function response(status: number, body: unknown, headers?: HeadersInit) {
+    return new Response(JSON.stringify(body), { status, headers });
+  }
+
+  it("sends the raw URL and prevents a second submit while the request is active", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn<typeof fetch>().mockReturnValue(new Promise<Response>(() => {}));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Home />);
+    const rawUrl = " https://github.com/acme/parser/pull/42?from=raw ";
+    await enterPullRequest(user, rawUrl);
+
+    const submit = screen.getByRole("button", { name: "Review pull request" });
+    await user.click(submit);
+    expect(await screen.findByRole("button", { name: "Cancel review" })).toBeInTheDocument();
+    await user.click(submit);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(fetchMock.mock.calls[0][1]?.body as string)).toEqual({ pullRequestUrl: rawUrl });
+  });
+
+  it("aborts an active PR request when Cancel review is selected", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation((_input, init) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Home />);
+    await enterPullRequest(user, "https://github.com/acme/parser/pull/42");
+    await user.click(screen.getByRole("button", { name: "Review pull request" }));
+    await user.click(await screen.findByRole("button", { name: "Cancel review" }));
+
+    expect((fetchMock.mock.calls[0][1]?.signal as AbortSignal).aborted).toBe(true);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Review pull request" })).toBeEnabled());
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("shows a generic invalid-URL message without exposing response text", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(response(400, { error: "raw GitHub response token" })));
+    render(<Home />);
+    await enterPullRequest(user, "not a URL");
+    await user.click(screen.getByRole("button", { name: "Review pull request" }));
+
+    expect(await screen.findByText("Enter a public GitHub pull request URL in the supported format.")).toBeInTheDocument();
+    expect(screen.queryByText("raw GitHub response token")).not.toBeInTheDocument();
+  });
+
+  it("uses the same generic message for missing and private pull requests", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(response(404, { error: "private repo response" })));
+    render(<Home />);
+    await enterPullRequest(user, "https://github.com/acme/parser/pull/42");
+    await user.click(screen.getByRole("button", { name: "Review pull request" }));
+
+    expect(await screen.findByText("That public GitHub pull request could not be found.")).toBeInTheDocument();
+    expect(screen.queryByText("private repo response")).not.toBeInTheDocument();
+  });
+
+  it("explains the unauthenticated hourly limit and displays Retry-After", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>().mockResolvedValue(
+        response(429, { error: "GitHub returned private details" }, { "Retry-After": "45" }),
+      ),
+    );
+    render(<Home />);
+    await enterPullRequest(user, "https://github.com/acme/parser/pull/42");
+    await user.click(screen.getByRole("button", { name: "Review pull request" }));
+
+    expect(await screen.findByText(/Unauthenticated GitHub access is limited per hour/)).toBeInTheDocument();
+    expect(screen.getByText(/Retry-After: 45/)).toBeInTheDocument();
+    expect(screen.queryByText("GitHub returned private details")).not.toBeInTheDocument();
+  });
+
+  it("shows a generic network failure", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockRejectedValue(new TypeError("raw network detail")));
+    render(<Home />);
+    await enterPullRequest(user, "https://github.com/acme/parser/pull/42");
+    await user.click(screen.getByRole("button", { name: "Review pull request" }));
+
+    expect(await screen.findByText("Could not reach GitHub or the review service. Check your connection and try again.")).toBeInTheDocument();
+    expect(screen.queryByText("raw network detail")).not.toBeInTheDocument();
+  });
+
+  it("shows returned skip and truncation details without exposing the raw error", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>().mockResolvedValue(
+        response(422, {
+          error: "do not show this raw error",
+          skippedFiles: [{ path: "assets/logo.png", reason: "Only source files are reviewed." }],
+          notices: ["GitHub's file-list limit was reached; some changed files were not fetched."],
+          truncated: true,
+        }),
+      ),
+    );
+    render(<Home />);
+    await enterPullRequest(user, "https://github.com/acme/parser/pull/42");
+    await user.click(screen.getByRole("button", { name: "Review pull request" }));
+
+    expect(await screen.findByText("ESLint is off in PR mode because the GitHub patch does not include full file contents.")).toBeInTheDocument();
+    expect(screen.getByText("GitHub's file-list limit was reached; some changed files were not fetched.")).toBeInTheDocument();
+    expect(screen.getByText(/assets\/logo\.png/)).toBeInTheDocument();
+    expect(screen.queryByText("do not show this raw error")).not.toBeInTheDocument();
+  });
+});

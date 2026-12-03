@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import type { SourceFile } from "@/lib/files";
-import type { ReviewResult } from "@/lib/review";
+import type { PullRequestReviewResult, ReviewResult, SkippedPullRequestFile } from "@/lib/review";
 import { reviewToMarkdown } from "@/lib/review/format";
+import { PullRequestNotices } from "./PullRequestNotices";
 import { ReviewResults } from "./ReviewResults";
 
 export type ReviewStatus = "idle" | "reviewing" | "done" | "error";
@@ -11,16 +12,30 @@ export type ReviewStatus = "idle" | "reviewing" | "done" | "error";
 type Props = {
   status: ReviewStatus;
   error: string;
-  result: ReviewResult | null;
+  result: ReviewResult | PullRequestReviewResult | null;
   /** The files being reviewed, or that were reviewed. */
   files: SourceFile[];
   /** Changes on every new review, so filters reset. */
   runId: number;
+  mode?: "files" | "pull-request";
+  pullRequestFailure?: {
+    skippedFiles: SkippedPullRequestFile[];
+    notices: string[];
+    truncated: boolean;
+  } | null;
 };
 
 const COPY_LABEL = { idle: "Copy as markdown", copied: "Copied", failed: "Couldn't copy" } as const;
 
-export function ReviewOutput({ status, error, result, files, runId }: Props) {
+export function ReviewOutput({
+  status,
+  error,
+  result,
+  files,
+  runId,
+  mode = "files",
+  pullRequestFailure = null,
+}: Props) {
   const [copy, setCopy] = useState<keyof typeof COPY_LABEL>("idle");
 
   async function copyMarkdown() {
@@ -37,7 +52,9 @@ export function ReviewOutput({ status, error, result, files, runId }: Props) {
   const findings = result?.review.findings.length ?? 0;
   const announcement =
     status === "reviewing"
-      ? `Reviewing ${files.length} ${files.length === 1 ? "file" : "files"}`
+      ? mode === "pull-request"
+        ? "Reviewing pull request"
+        : `Reviewing ${files.length} ${files.length === 1 ? "file" : "files"}`
       : status === "done"
         ? findings
           ? `Review finished with ${findings} ${findings === 1 ? "finding" : "findings"}`
@@ -67,24 +84,34 @@ export function ReviewOutput({ status, error, result, files, runId }: Props) {
 
         {status === "idle" && (
           <p className="max-w-prose text-ink/70">
-            Add the files you want reviewed, then start the review. A component reviewed together with its
-            hooks and tests gets the most useful feedback.
+            {mode === "pull-request"
+              ? "Enter the URL of a public GitHub pull request to review its changed lines."
+              : "Add the files you want reviewed, then start the review. A component reviewed together with its hooks and tests gets the most useful feedback."}
           </p>
         )}
         {status === "reviewing" && (
           <div className="text-ink/70">
             <p className="motion-safe:animate-pulse">
-              Reviewing {files.length} {files.length === 1 ? "file" : "files"}. This can take up to a minute.
+              {mode === "pull-request"
+                ? "Reviewing this pull request. This can take up to a minute."
+                : `Reviewing ${files.length} ${files.length === 1 ? "file" : "files"}. This can take up to a minute.`}
             </p>
-            <ul className="mt-2 max-h-48 overflow-y-auto font-mono text-sm">
-              {files.map((f) => <li key={f.path} className="truncate" title={f.path}>{f.path}</li>)}
-            </ul>
+            {files.length > 0 && (
+              <ul className="mt-2 max-h-48 overflow-y-auto font-mono text-sm">
+                {files.map((f) => <li key={f.path} className="truncate" title={f.path}>{f.path}</li>)}
+              </ul>
+            )}
           </div>
         )}
         {status === "error" && (
           <div role="alert" className="max-w-prose">
             <p className="font-bold text-red-700">The review didn&apos;t finish.</p>
             <p className="mt-1">{error}</p>
+            {pullRequestFailure && (
+              <div className="mt-4">
+                <PullRequestNotices {...pullRequestFailure} />
+              </div>
+            )}
           </div>
         )}
         {status === "done" && result && <ReviewResults key={runId} result={result} files={files} />}

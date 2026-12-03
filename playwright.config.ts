@@ -30,6 +30,7 @@ export default defineConfig({
     timeout: 120_000,
     env: {
       E2E_FAKE_GEMINI: "1",
+      E2E_FAKE_GITHUB: "1",
       GEMINI_API_KEY: "",
     },
   },

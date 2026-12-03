@@ -1,0 +1,7 @@
+[
+  {
+    "filename": "src/parse.ts",
+    "status": "modified",
+    "patch": "@@ -1 +1,2 @@\n const value = input.trim();\n+return value;"
+  }
+]
