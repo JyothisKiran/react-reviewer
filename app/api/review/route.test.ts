@@ -1,15 +1,29 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { REVIEW_TIMEOUT_MS } from "@/lib/review/config";
-import { ReviewError, reviewFiles, type ReviewResult } from "@/lib/review";
+import {
+  GitHubApiClient,
+  GitHubApiError,
+  parsePullRequestUrl,
+  PullRequestReviewError,
+  ReviewError,
+  reviewFiles,
+  reviewPullRequest,
+  type PullRequestReviewResult,
+  type ReviewResult,
+} from "@/lib/review";
 import { maxDuration, MAX_REQUEST_BODY_BYTES, POST } from "./route";
 
 vi.mock("@/lib/review", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/review")>()),
   reviewFiles: vi.fn(),
+  reviewPullRequest: vi.fn(),
 }));
 
 const mockedReview = vi.mocked(reviewFiles);
+const mockedPullRequestReview = vi.mocked(reviewPullRequest);
 let ipSequence = 0;
+const infoLog = vi.spyOn(console, "info").mockImplementation(() => {});
+const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
 
 function post(body: unknown, clientIp?: string) {
   const ip = clientIp ?? `198.51.100.${++ipSequence}`;
@@ -18,6 +32,10 @@ function post(body: unknown, clientIp?: string) {
     headers: { "x-forwarded-for": ip },
     body: JSON.stringify(body),
   }));
+}
+
+function postPullRequest(pullRequestUrl: string, clientIp?: string) {
+  return post({ pullRequestUrl }, clientIp);
 }
 
 function postRaw(body: string, clientIp?: string) {
@@ -34,11 +52,27 @@ const result: ReviewResult = {
   linter: { findings: [], diagnostics: [], latencyMs: 0 },
 };
 
-describe("POST /api/review", () => {
-  afterEach(() => mockedReview.mockReset());
-  vi.spyOn(console, "info").mockImplementation(() => {});
-  vi.spyOn(console, "error").mockImplementation(() => {});
+const pullRequestResult: PullRequestReviewResult = {
+  ...result,
+  linter: { enabled: false, findings: [], diagnostics: [], latencyMs: 0 },
+  mode: "pull-request",
+  pullRequest: {
+    owner: "acme",
+    repo: "parser",
+    number: 17,
+    headSha: "0123456789abcdef0123456789abcdef01234567",
+  },
+  skippedFiles: [],
+  notices: [],
+  truncated: false,
+};
 
+describe("POST /api/review", () => {
+  afterEach(() => {
+    mockedReview.mockReset();
+    mockedPullRequestReview.mockReset();
+    vi.unstubAllEnvs();
+  });
   it("leaves time for the response after the review's own deadline", () => {
     expect(maxDuration * 1000).toBeGreaterThan(REVIEW_TIMEOUT_MS);
   });
@@ -49,6 +83,107 @@ describe("POST /api/review", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual(result);
     expect(mockedReview).toHaveBeenCalledWith([file], { change: "Add a", signal: expect.any(AbortSignal) });
+  });
+
+  it("accepts a strict PR URL and returns the linter-disabled result", async () => {
+    mockedPullRequestReview.mockResolvedValue(pullRequestResult);
+    const url = "https://github.com/acme/parser/pull/17";
+    const response = await postPullRequest(url);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      mode: "pull-request",
+      linter: { enabled: false },
+      pullRequest: pullRequestResult.pullRequest,
+    });
+    expect(mockedPullRequestReview).toHaveBeenCalledWith(
+      parsePullRequestUrl(url),
+      { github: expect.any(GitHubApiClient), signal: expect.any(AbortSignal) },
+    );
+  });
+
+  it("rejects malformed or mixed PR input before starting a review", async () => {
+    const invalid = await postPullRequest("https://github.com.evil.com/acme/parser/pull/17");
+    const mixed = await post({ pullRequestUrl: "https://github.com/acme/parser/pull/17", files: [file] });
+
+    expect(invalid.status).toBe(400);
+    expect((await invalid.json()).error).toBe("Enter a public GitHub pull request URL in the supported format.");
+    expect(mixed.status).toBe(400);
+    expect((await mixed.json()).error).toBe("Submit either files or a GitHub pull request URL, not both.");
+    expect(mockedPullRequestReview).not.toHaveBeenCalled();
+  });
+
+  it("applies the request body byte cap to PR requests", async () => {
+    const body = JSON.stringify({ pullRequestUrl: `https://github.com/${"a".repeat(MAX_REQUEST_BODY_BYTES)}` });
+    const response = await POST(new Request("http://localhost/api/review", { method: "POST", body }));
+
+    expect(response.status).toBe(413);
+    expect((await response.json()).error).toContain("request body is too large");
+    expect(mockedPullRequestReview).not.toHaveBeenCalled();
+  });
+
+  it("counts PR requests against the existing per-IP limit", async () => {
+    mockedPullRequestReview.mockResolvedValue(pullRequestResult);
+    const ip = "198.51.100.221";
+
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      expect((await postPullRequest("https://github.com/acme/parser/pull/17", ip)).status).toBe(200);
+    }
+    const response = await postPullRequest("https://github.com/acme/parser/pull/17", ip);
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe("600");
+    expect(mockedPullRequestReview).toHaveBeenCalledTimes(10);
+  });
+
+  it.each([
+    [new GitHubApiError("not-found"), 404, "could not be found"],
+    [new GitHubApiError("rate-limited", { status: 403, retryAfter: "30" }), 429, "rate limiting"],
+    [new GitHubApiError("rate-limited", { status: 429 }), 429, "rate limiting"],
+    [new GitHubApiError("network"), 503, "Could not reach GitHub"],
+    [new GitHubApiError("timeout"), 504, "too long to respond"],
+  ])("maps GitHub failures to allowlisted responses %#", async (error, status, message) => {
+    mockedPullRequestReview.mockRejectedValue(error);
+
+    const response = await postPullRequest("https://github.com/acme/parser/pull/17");
+
+    expect(response.status).toBe(status);
+    expect((await response.json()).error).toContain(message);
+    if (error instanceof GitHubApiError && error.retryAfter) {
+      expect(response.headers.get("Retry-After")).toBe(error.retryAfter);
+    }
+  });
+
+  it("does not return or log raw GitHub errors or the configured token", async () => {
+    const markers = ["FAKE_RAW_GITHUB_RESPONSE_DO_NOT_LEAK", "FAKE_GITHUB_TOKEN_DO_NOT_LEAK"];
+    vi.stubEnv("GITHUB_TOKEN", markers[1]);
+    infoLog.mockClear();
+    errorLog.mockClear();
+    mockedPullRequestReview.mockRejectedValue(new Error(markers.join("\n")));
+
+    const response = await postPullRequest("https://github.com/acme/parser/pull/17");
+    const body = await response.text();
+    const logs = JSON.stringify([...infoLog.mock.calls, ...errorLog.mock.calls]);
+
+    expect(response.status).toBe(500);
+    for (const marker of markers) {
+      expect(body).not.toContain(marker);
+      expect(logs).not.toContain(marker);
+    }
+  });
+
+  it("returns skipped-file details when a public PR has no reviewable lines", async () => {
+    mockedPullRequestReview.mockRejectedValue(
+      new PullRequestReviewError([{ path: "package-lock.json", reason: "Lock files are skipped." }], [], false),
+    );
+
+    const response = await postPullRequest("https://github.com/acme/parser/pull/17");
+
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({
+      error: "No reviewable added lines were found in this pull request.",
+      skippedFiles: [{ path: "package-lock.json", reason: "Lock files are skipped." }],
+    });
   });
 
   it("passes only path and content to the pipeline", async () => {

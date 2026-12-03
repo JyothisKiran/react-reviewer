@@ -22,6 +22,7 @@ export type LinterDiagnostic = {
 };
 
 export type LinterRun = {
+  enabled?: boolean;
   findings: LinterFinding[];
   diagnostics: LinterDiagnostic[];
   latencyMs: number;

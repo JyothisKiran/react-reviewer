@@ -67,6 +67,7 @@ describe("GitHubApiClient", () => {
     await expect(client.getPullRequest(pullRequest)).resolves.toMatchObject({
       title: "Handle empty input",
       body: "Reject empty input before parsing.",
+      headSha: "0123456789abcdef0123456789abcdef01234567",
       files: pullFilesResponse,
       truncated: false,
     });
@@ -76,6 +77,7 @@ describe("GitHubApiClient", () => {
     ]);
     expect(new Headers(calls[0].init?.headers).get("Authorization")).toBe("Bearer read-only-token");
     expect(new Headers(calls[0].init?.headers).get("X-GitHub-Api-Version")).toBe("2026-03-10");
+    expect(calls[0].init?.redirect).toBe("error");
     expect(calls.every(({ url }) => new URL(url).origin === "https://api.github.com")).toBe(true);
   });
 

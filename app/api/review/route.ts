@@ -1,5 +1,16 @@
 import { MAX_CHANGE_CHARS, MAX_FILES, MAX_TOTAL_CHARS, totalChars, type SourceFile } from "@/lib/files";
-import { ReviewError, reviewFiles, type ReviewErrorCode } from "@/lib/review";
+import {
+  GitHubApiClient,
+  GitHubApiError,
+  parsePullRequestUrl,
+  PullRequestReviewError,
+  ReviewError,
+  reviewFiles,
+  reviewPullRequest,
+  type GitHubApiErrorCode,
+  type PullRequestReviewOptions,
+  type ReviewErrorCode,
+} from "@/lib/review";
 import { getClientIp, reviewRateLimiter } from "@/lib/review/rate-limit";
 
 // Must stay above REVIEW_TIMEOUT_MS in lib/review/config.ts, which bounds every Gemini
@@ -9,6 +20,8 @@ export const MAX_REQUEST_BODY_BYTES = 1.5 * 1024 * 1024;
 const RATE_LIMIT_MESSAGE = "Too many review requests. Please wait before trying again.";
 const INVALID_JSON_MESSAGE = "The request body must be valid JSON.";
 const OVERSIZED_BODY_MESSAGE = "The request body is too large. Keep the review within the 200,000-character file-content limit.";
+const INVALID_PULL_REQUEST_URL_MESSAGE = "Enter a public GitHub pull request URL in the supported format.";
+const MIXED_INPUT_MESSAGE = "Submit either files or a GitHub pull request URL, not both.";
 
 type InputProblem = { status: 400 | 413; error: string };
 
@@ -104,6 +117,37 @@ const FAILURES: Record<ReviewErrorCode, { status: number; message: (e: ReviewErr
   timeout: { status: 504, message: () => "The review took too long. Try again, or review fewer files at once." },
 };
 
+const GITHUB_FAILURES: Record<GitHubApiErrorCode, { status: number; message: string }> = {
+  "not-found": { status: 404, message: "That public GitHub pull request could not be found." },
+  "rate-limited": { status: 429, message: "GitHub is rate limiting requests. Please try again later." },
+  unavailable: { status: 503, message: "GitHub is temporarily unavailable. Try again in a minute." },
+  network: { status: 503, message: "Could not reach GitHub. Check the connection and try again." },
+  timeout: { status: 504, message: "GitHub took too long to respond. Try again in a moment." },
+  "invalid-response": { status: 502, message: "GitHub returned data that could not be reviewed. Try again later." },
+  rejected: { status: 502, message: "GitHub could not provide this pull request. Try again later." },
+};
+
+function safeRetryAfter(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  const trimmed = value.trim();
+  if (/^\d{1,10}$/.test(trimmed)) return trimmed;
+  const timestamp = Date.parse(trimmed);
+  return Number.isNaN(timestamp) ? undefined : new Date(timestamp).toUTCString();
+}
+
+function githubErrorResponse(error: GitHubApiError): Response {
+  console.error(`[review] github ${error.code}`);
+  const failure = GITHUB_FAILURES[error.code];
+  const retryAfter = error.code === "rate-limited" ? safeRetryAfter(error.retryAfter) : undefined;
+  return Response.json(
+    { error: failure.message },
+    {
+      status: failure.status,
+      ...(retryAfter ? { headers: { "Retry-After": retryAfter } } : {}),
+    },
+  );
+}
+
 export async function POST(request: Request) {
   if (request.signal.aborted) return new Response(null, { status: 204 });
 
@@ -123,8 +167,64 @@ export async function POST(request: Request) {
   if (!bodyResult.ok) return Response.json({ error: bodyResult.error }, { status: bodyResult.status });
 
   const body = bodyResult.value;
-  const files: unknown = body && typeof body === "object" && "files" in body ? body.files : undefined;
-  const change: unknown = body && typeof body === "object" && "change" in body ? body.change : undefined;
+  const bodyRecord =
+    body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : undefined;
+  const hasPullRequestUrl = bodyRecord !== undefined && Object.hasOwn(bodyRecord, "pullRequestUrl");
+  if (hasPullRequestUrl) {
+    if (Object.hasOwn(bodyRecord, "files")) {
+      return Response.json({ error: MIXED_INPUT_MESSAGE }, { status: 400 });
+    }
+
+    const reference = parsePullRequestUrl(bodyRecord.pullRequestUrl);
+    if (!reference) {
+      return Response.json({ error: INVALID_PULL_REQUEST_URL_MESSAGE }, { status: 400 });
+    }
+
+    try {
+      const options: PullRequestReviewOptions = {
+        github: new GitHubApiClient(),
+        signal: request.signal,
+      };
+      if (e2eDevServer) {
+        const { createFakeGeminiClient } = await import("@/lib/review/e2e-fake");
+        options.gemini = { client: createFakeGeminiClient() };
+      }
+      const result = await reviewPullRequest(reference, options);
+      if (request.signal.aborted) return new Response(null, { status: 204 });
+
+      console.info(
+        `[review] GitHub PR ${reference.owner}/${reference.repo}#${reference.number}, ` +
+          `${result.review.findings.length} finding(s) kept, ${result.dropped.length} dropped, ` +
+          `${result.skippedFiles.length} file(s) skipped, ${result.meta.calls} call(s), ` +
+          `${result.meta.latencyMs} ms, ${result.meta.modelVersion ?? result.meta.model}`,
+      );
+      return Response.json(result);
+    } catch (error) {
+      if (request.signal.aborted) return new Response(null, { status: 204 });
+      if (error instanceof GitHubApiError) return githubErrorResponse(error);
+      if (error instanceof PullRequestReviewError) {
+        return Response.json(
+          {
+            error: error.message,
+            skippedFiles: error.skippedFiles,
+            notices: error.notices,
+            truncated: error.truncated,
+          },
+          { status: 422 },
+        );
+      }
+      if (error instanceof ReviewError) {
+        console.error(`[review] ${error.code}`);
+        const failure = FAILURES[error.code];
+        return Response.json({ error: failure.message(error) }, { status: failure.status });
+      }
+      console.error("[review] unexpected GitHub PR review error");
+      return Response.json({ error: "The pull request review could not be completed. Try again later." }, { status: 500 });
+    }
+  }
+
+  const files: unknown = bodyRecord?.files;
+  const change: unknown = bodyRecord?.change;
 
   const problem = checkFiles(files) ?? checkChange(change);
   if (problem) return Response.json({ error: problem.error }, { status: problem.status });

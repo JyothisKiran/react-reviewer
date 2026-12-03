@@ -1,9 +1,17 @@
 import { annotate } from "./annotate";
-import { MODEL, PROMPT_VERSION, REVIEW_TIMEOUT_MS } from "./config";
+import {
+  MODEL,
+  PROMPT_VERSION,
+  PULL_REQUEST_PROMPT_VERSION,
+  REVIEW_TIMEOUT_MS,
+} from "./config";
 import { generateReview, type GenerateOptions } from "./gemini";
+import { GitHubApiClient, type GitHubClient, type PullRequestReference } from "./github";
+import { annotatePullRequestDiff } from "./github-diff";
 import { lintFiles, type LinterRun } from "./linter";
 import { postprocess, type DroppedFinding } from "./postprocess";
-import { buildPrompt, type LinterFinding } from "./prompt";
+import { preparePullRequestDiff, type SkippedPullRequestFile } from "./pull-request-diff";
+import { buildPrompt, buildPullRequestPrompt, type LinterFinding } from "./prompt";
 import type { Review } from "./schema";
 
 export type ReviewInputFile = { path: string; content: string };
@@ -34,6 +42,27 @@ export type ReviewMeta = {
 };
 
 export type ReviewResult = { review: Review; dropped: DroppedFinding[]; meta: ReviewMeta; linter: LinterRun };
+
+export type PullRequestReviewResult = ReviewResult & {
+  mode: "pull-request";
+  pullRequest: { owner: string; repo: string; number: number; headSha: string };
+  skippedFiles: SkippedPullRequestFile[];
+  notices: string[];
+  truncated: boolean;
+};
+
+export class PullRequestReviewError extends Error {
+  readonly code = "no-reviewable-files";
+
+  constructor(
+    readonly skippedFiles: SkippedPullRequestFile[],
+    readonly notices: string[],
+    readonly truncated: boolean,
+  ) {
+    super("No reviewable added lines were found in this pull request.");
+    this.name = "PullRequestReviewError";
+  }
+}
 
 export async function reviewFiles(files: ReviewInputFile[], options: ReviewOptions = {}): Promise<ReviewResult> {
   const now = options.gemini?.now ?? Date.now;
@@ -66,6 +95,65 @@ export async function reviewFiles(files: ReviewInputFile[], options: ReviewOptio
   };
 }
 
+export type PullRequestReviewOptions = {
+  github?: GitHubClient;
+  signal?: AbortSignal;
+  gemini?: GenerateOptions;
+};
+
+export async function reviewPullRequest(
+  reference: PullRequestReference,
+  options: PullRequestReviewOptions = {},
+): Promise<PullRequestReviewResult> {
+  const now = options.gemini?.now ?? Date.now;
+  const started = now();
+  const deadline = started + (options.gemini?.timeoutMs ?? REVIEW_TIMEOUT_MS);
+  const github = options.github ?? new GitHubApiClient();
+  const pullRequest = await github.getPullRequest(reference, options.signal);
+  const prepared = preparePullRequestDiff(pullRequest.files, pullRequest.truncated);
+  if (prepared.files.length === 0) {
+    throw new PullRequestReviewError(prepared.skippedFiles, prepared.notices, prepared.truncated);
+  }
+
+  const { annotatedDiff, addedLines } = annotatePullRequestDiff(prepared.files);
+  const prompt = buildPullRequestPrompt({
+    title: pullRequest.title,
+    description: pullRequest.body,
+    annotatedDiff,
+  });
+  const { review: raw, calls, validationRetries, modelVersion } = await generateReview(
+    prompt,
+    { ...options.gemini, signal: options.signal },
+    deadline,
+  );
+  const { review, dropped } = postprocess(raw, addedLines);
+
+  return {
+    review,
+    dropped,
+    linter: { enabled: false, findings: [], diagnostics: [], latencyMs: 0 },
+    meta: {
+      model: MODEL,
+      modelVersion,
+      promptVersion: PULL_REQUEST_PROMPT_VERSION,
+      latencyMs: now() - started,
+      calls,
+      validationRetries,
+      lintLatencyMs: 0,
+    },
+    mode: "pull-request",
+    pullRequest: {
+      owner: reference.owner,
+      repo: reference.repo,
+      number: reference.number,
+      headSha: pullRequest.headSha,
+    },
+    skippedFiles: prepared.skippedFiles,
+    notices: prepared.notices,
+    truncated: prepared.truncated,
+  };
+}
+
 function mergeLinterFindings(...groups: LinterFinding[][]) {
   const findings = new Map<string, LinterFinding>();
   for (const finding of groups.flat()) {
@@ -78,4 +166,12 @@ export { ReviewError, type ReviewErrorCode } from "./gemini";
 export type { DroppedFinding, DropReason } from "./postprocess";
 export type { LinterFinding } from "./prompt";
 export type { LinterDiagnostic, LinterRun } from "./linter";
+export { GitHubApiClient, GitHubApiError, parsePullRequestUrl } from "./github";
+export type {
+  GitHubApiErrorCode,
+  GitHubClient,
+  GitHubPullRequest,
+  GitHubPullRequestFile,
+  PullRequestReference,
+} from "./github";
 export type { Finding, Review } from "./schema";

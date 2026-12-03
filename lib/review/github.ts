@@ -79,6 +79,7 @@ export type GitHubPullRequestFile = {
 export type GitHubPullRequest = {
   title: string;
   body: string | null;
+  headSha: string;
   files: GitHubPullRequestFile[];
   truncated: boolean;
 };
@@ -176,7 +177,7 @@ export class GitHubApiClient implements GitHubClient {
       if (page === MAX_FILE_PAGES) truncated = true;
     }
 
-    return { title: pullRequest.title, body: pullRequest.body, files, truncated };
+    return { title: pullRequest.title, body: pullRequest.body, headSha: pullRequest.headSha, files, truncated };
   }
 
   private async request<T>(url: string, signal?: AbortSignal): Promise<GitHubApiResponse<T>> {
@@ -195,6 +196,7 @@ export class GitHubApiClient implements GitHubClient {
         headers,
         signal: requestSignal,
         cache: "no-store",
+        redirect: "error",
       });
     } catch {
       throwAbortOrNetworkError(signal, timeoutSignal);
@@ -237,17 +239,19 @@ function throwAbortOrNetworkError(signal: AbortSignal | undefined, timeoutSignal
 
 function parsePullRequestResponse(
   value: unknown,
-): { title: string; body: string | null; isPrivate: boolean } | null {
+): { title: string; body: string | null; isPrivate: boolean; headSha: string } | null {
   if (!value || typeof value !== "object") return null;
   const pullRequest = value as {
     title?: unknown;
     body?: unknown;
     base?: { repo?: { private?: unknown } };
+    head?: { sha?: unknown };
   };
   if (
     typeof pullRequest.title !== "string" ||
     (pullRequest.body !== null && typeof pullRequest.body !== "string") ||
-    typeof pullRequest.base?.repo?.private !== "boolean"
+    typeof pullRequest.base?.repo?.private !== "boolean" ||
+    typeof pullRequest.head?.sha !== "string"
   ) {
     return null;
   }
@@ -255,6 +259,7 @@ function parsePullRequestResponse(
     title: pullRequest.title,
     body: pullRequest.body,
     isPrivate: pullRequest.base.repo.private,
+    headSha: pullRequest.head.sha,
   };
 }
 
