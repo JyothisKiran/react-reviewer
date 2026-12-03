@@ -1,0 +1,9 @@
+{
+  "title": "Handle empty input",
+  "body": "Reject empty input before parsing.",
+  "base": {
+    "repo": {
+      "private": false
+    }
+  }
+}
