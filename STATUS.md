@@ -9,6 +9,7 @@
 - Playwright setup + gated fake backend (E2E_FAKE_GEMINI, dev-only, server-only; marker grep on .next = absent)
 - v4 public GitHub PR review: URL parsing, GitHub REST client, diff-grounded review, separate untrusted-data prompt, PR UI, notices, generic errors, and head-commit line links. No GitHub login/OAuth/App; optional server-only GITHUB_TOKEN is for read-only public data.
 - v4 verification (2026-12-03): 24 Vitest files / 163 tests passed; all 23 E2E tests passed in each of 3 CI-mode runs (one worker, no retries); PR empty/results axe checks and keyboard flow passed; both fake-backend markers absent from `.next`.
+- UI polish (items 1–5): polished input, results, and states; fixed desktop input-card stretching; checked 360/768/1280 layouts, keyboard/focus, reduced motion, contrast, and long filenames; axe had 0 violations across file/paste/PR empty and results states; 24 Vitest files / 167 tests and 23 E2E tests passed in each of 3 CI-mode runs. Screenshots are in `docs/screenshots/`; README links await approval.
 - v7 E2E flows, axe/keyboard checks, Chromium CI job, and coverage gate verified 2026-12-02; 9 consecutive green CI workflow runs overall (E2E job passed in run #9). Evidence: [e2e/](e2e/), [.github/workflows/ci.yml](.github/workflows/ci.yml), [vitest.config.mts](vitest.config.mts)
 - postcss-selector-parser override (Change 2) + README dependency-audit section + evals/RESULTS.md note
 

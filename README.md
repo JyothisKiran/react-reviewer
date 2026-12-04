@@ -40,12 +40,22 @@ The alternate PR mode accepts a strict public GitHub pull request URL. The serve
 
 ## How it's tested
 
-- **Unit and component tests:** 24 Vitest files and 163 tests passed. Vitest plus React Testing Library cover file limits, the review pipeline, postprocessing, UI cards, and route behavior. Gemini and GitHub are faked in tests.
+- **Unit and component tests:** 24 Vitest files and 167 tests passed. Vitest plus React Testing Library cover file limits, the review pipeline, postprocessing, UI cards, and route behavior. Gemini and GitHub are faked in tests.
 - **Coverage gate:** `npm run test:coverage` enforces 85% statements, 77% branches, 79% functions, and 88% lines in [vitest.config.mts](vitest.config.mts).
 - **Eval matrix:** a fake-model 30-case matrix exercises the production `reviewFiles` and linter path under Promptfoo. The matrix and parser-loader checks are in [promptfoo.linter-matrix.yaml](promptfoo.linter-matrix.yaml), [promptfoo.linter-loader.yaml](promptfoo.linter-loader.yaml), and [evals/linter-matrix.provider.ts](evals/linter-matrix.provider.ts).
 - **E2E:** 23 Playwright Chromium tests passed in each of three consecutive CI-mode runs (one worker, no retries). They cover file and public-PR review, saved GitHub/Gemini fixtures, Markdown copy, errors, cancellation, resubmission, and mode switching in [e2e/](e2e/).
 - **Accessibility:** axe checks cover empty and results states in both modes; keyboard checks verify visible focus, PR submission/cancel/resubmission, line links, and Markdown copy in [e2e/](e2e/).
 - **CI:** GitHub Actions runs lint, build, unit tests, and coverage in a checks job, then installs Chromium and runs the E2E suite in a separate job. The Playwright report is uploaded on failure. See [.github/workflows/ci.yml](.github/workflows/ci.yml).
+
+## Screenshots
+
+![Review results with all five severity levels, the severity filter bar above the findings, and the review input alongside.](docs/screenshots/results-all-severities-1280.jpg)
+
+*1280px results view, captured with the E2E fake backend and fixture data, not a live review.*
+
+![The 360px input area with a selected file, change description, and review action.](docs/screenshots/input-area-360.jpg)
+
+*360px input view, captured with the E2E fake backend and fixture data, not a live review.*
 
 ## Lighthouse results
 
