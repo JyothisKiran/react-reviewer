@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FilePicker } from "@/components/FilePicker";
 import { ReviewOutput, type ReviewStatus } from "@/components/ReviewOutput";
 import { MAX_CHANGE_CHARS, MAX_FILES, MAX_TOTAL_CHARS, mergeFiles, totalChars, type SourceFile } from "@/lib/files";
@@ -69,6 +69,10 @@ export default function Home() {
   const [pullRequestFailure, setPullRequestFailure] = useState<PullRequestFailureDetails | null>(null);
   const [runId, setRunId] = useState(0);
   const activeController = useRef<AbortController | null>(null);
+  const submitButton = useRef<HTMLButtonElement>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const summaryHeading = useRef<HTMLHeadingElement>(null);
+  const restoreReviewFocus = useRef(false);
 
   const reviewing = status === "reviewing";
   const withinLimits = files.length <= MAX_FILES && totalChars(files) <= MAX_TOTAL_CHARS;
@@ -78,10 +82,22 @@ export default function Home() {
       : pullRequestUrl.trim().length > 0
   );
 
+  useEffect(() => {
+    if (!restoreReviewFocus.current) return;
+    if (status === "reviewing") {
+      cancelButton.current?.focus();
+      return;
+    }
+    if (status === "done") summaryHeading.current?.focus();
+    else if (status === "idle" || status === "error") submitButton.current?.focus();
+    restoreReviewFocus.current = false;
+  }, [status]);
+
   async function handleReview() {
     if (activeController.current) return;
     const controller = new AbortController();
     activeController.current = controller;
+    restoreReviewFocus.current = document.activeElement === submitButton.current;
 
     // Keep the files as sent, so "Show code" matches what was reviewed even if the list changes.
     const requestMode = mode;
@@ -295,6 +311,7 @@ export default function Home() {
           )}
 
           <button
+            ref={submitButton}
             type="button"
             onClick={handleReview}
             disabled={!canReview}
@@ -314,9 +331,10 @@ export default function Home() {
           </button>
           {reviewing && (
             <button
+              ref={cancelButton}
               type="button"
               onClick={handleCancel}
-              className="inline-flex min-h-11 items-center justify-center rounded-control border border-rule bg-sheet px-4 py-2.5 font-bold text-ink transition-colors duration-200 hover:border-pencil hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pencil"
+              className="inline-flex min-h-11 w-full items-center justify-center rounded-control border border-pencil bg-status-notice-surface px-4 py-2.5 font-bold text-pencil transition-colors duration-150 hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pencil"
             >
               Cancel review
             </button>
@@ -331,6 +349,7 @@ export default function Home() {
           runId={runId}
           mode={mode}
           pullRequestFailure={pullRequestFailure}
+          summaryHeadingRef={summaryHeading}
         />
       </main>
     </div>
