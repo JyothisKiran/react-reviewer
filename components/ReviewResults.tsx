@@ -37,7 +37,7 @@ export function ReviewResults({ result, files }: Props) {
   }
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex min-w-0 flex-col gap-8">
       {pullRequest && (
         <PullRequestNotices
           skippedFiles={pullRequest.skippedFiles}
@@ -45,51 +45,54 @@ export function ReviewResults({ result, files }: Props) {
           truncated={pullRequest.truncated}
         />
       )}
-      <section aria-labelledby="summary-heading">
+      <section aria-labelledby="summary-heading" className="rounded-panel border border-rule bg-paper p-4 shadow-panel sm:p-5">
         <h3 id="summary-heading" className="sr-only">Summary</h3>
-        <dl className="flex flex-wrap gap-x-6 gap-y-1">
-          <div className="flex gap-2">
-            <dt className="text-ink/70">Rating</dt>
+        <dl className="flex flex-wrap gap-2">
+          <div className="flex min-w-32 flex-col rounded-control border border-rule bg-sheet px-3 py-2">
+            <dt className="text-xs font-bold uppercase tracking-wide text-ink/70">Rating</dt>
             <dd className="font-bold">{humanize(review.rating)}</dd>
           </div>
-          <div className="flex gap-2">
-            <dt className="text-ink/70">Readiness</dt>
+          <div className="flex min-w-32 flex-col rounded-control border border-rule bg-sheet px-3 py-2">
+            <dt className="text-xs font-bold uppercase tracking-wide text-ink/70">Readiness</dt>
             <dd className="font-bold">{humanize(review.readiness)}</dd>
           </div>
         </dl>
-        <ModelText className="mt-2">{review.summary}</ModelText>
-        <ul aria-label="Findings by severity" className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
+        <ModelText className="mt-4 max-w-prose text-lg">{review.summary}</ModelText>
+        <ul aria-label="Findings by severity" className="mt-4 flex flex-wrap gap-2">
           {SEVERITIES.map((s) => (
-            <li key={s} className="flex items-center gap-1.5 text-sm text-ink">
+            <li key={s} className="flex items-center gap-2 rounded-control border border-rule bg-sheet px-2.5 py-1.5 text-sm text-ink">
               <SeverityBadge severity={s} />
-              <span>{counts[s]}</span>
+              <span className="font-mono font-bold">{counts[s]}</span>
             </li>
           ))}
         </ul>
       </section>
 
       {review.findings.length === 0 ? (
-        <section aria-labelledby="no-issues-heading" className="rounded-lg border border-rule bg-paper p-5">
+        <section aria-labelledby="no-issues-heading" className="rounded-panel border border-rule bg-paper p-5 shadow-panel">
           <h3 id="no-issues-heading" className="text-lg font-bold">
             {hasLinterOutput ? "No model findings" : "No issues found"}
           </h3>
           <p className="mt-1 text-ink/70">The reviewer found nothing in these files that needs changing.</p>
         </section>
       ) : (
-        <section aria-labelledby="findings-heading" className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <section aria-labelledby="findings-heading" className="flex min-w-0 flex-col gap-4">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
             <h3 id="findings-heading" className="text-lg font-bold">Findings</h3>
-            <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <legend className="float-left mr-1 text-sm text-ink/70">Show</legend>
+            <fieldset className="flex min-w-0 flex-wrap items-center gap-2 rounded-panel border border-rule bg-paper px-3 pb-3 pt-1.5">
+              <legend className="px-1 text-sm font-bold text-ink">Show</legend>
               {present.map((s) => (
-                <label key={s} className="flex items-center gap-1.5 text-sm">
+                <label
+                  key={s}
+                  className="flex min-h-10 items-center gap-2 rounded-control border border-rule bg-sheet px-3 py-1.5 text-sm transition-colors duration-150 hover:border-pencil has-[:checked]:border-pencil has-[:checked]:bg-paper"
+                >
                   <input
                     type="checkbox"
                     checked={!hidden.has(s)}
                     onChange={() => toggle(s)}
                     className={`h-4 w-4 accent-pencil ${focusRing}`}
                   />
-                  {SEVERITY_LABEL[s]} ({counts[s]})
+                  <span>{SEVERITY_LABEL[s]} ({counts[s]})</span>
                 </label>
               ))}
             </fieldset>
@@ -104,11 +107,11 @@ export function ReviewResults({ result, files }: Props) {
             </p>
           ) : (
             groupByFile(visible).map((group) => (
-              <section key={group.file} aria-label={group.file} className="flex flex-col gap-3">
-                <h4 className="break-all font-mono text-sm font-bold">{group.file}</h4>
-                <ul className="flex flex-col gap-3">
+              <section key={group.file} aria-label={group.file} className="flex min-w-0 flex-col gap-3">
+                <h4 className="sr-only">{group.file}</h4>
+                <ul className="flex min-w-0 flex-col gap-3">
                   {group.findings.map((finding, i) => (
-                    <li key={`${finding.line}-${i}`}>
+                    <li key={`${finding.line}-${i}`} className="min-w-0">
                       <FindingCard
                         finding={finding}
                         fileContent={contents.get(finding.file)}

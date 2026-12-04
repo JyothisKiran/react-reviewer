@@ -64,22 +64,26 @@ export function ReviewOutput({
   return (
     <section
       aria-labelledby="review-heading"
-      className="flex min-h-[60vh] flex-col rounded-lg border border-l-4 border-rule border-l-pencil bg-sheet"
+      className="flex min-h-[60vh] min-w-0 flex-col rounded-panel border border-l-4 border-rule border-l-pencil bg-sheet shadow-panel"
     >
-      <div className="flex items-center justify-between border-b border-rule px-6 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule px-4 py-4 sm:px-6">
         <h2 id="review-heading" className="text-lg font-bold">Review</h2>
         {status === "done" && result && (
           <button
             type="button"
             onClick={copyMarkdown}
-            className="rounded-md border border-rule px-3 py-1.5 text-sm font-bold hover:border-pencil focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pencil"
+            className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-control border border-rule bg-paper px-3 py-1.5 text-sm font-bold transition-colors duration-150 hover:border-pencil focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pencil"
           >
+            <svg aria-hidden="true" focusable="false" viewBox="0 0 20 20" fill="none" className="h-4 w-4">
+              <rect x="7" y="6" width="9" height="11" rx="1" stroke="currentColor" strokeWidth="1.5" />
+              <path d="M5 14H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v1" stroke="currentColor" strokeWidth="1.5" />
+            </svg>
             {COPY_LABEL[copy]}
           </button>
         )}
       </div>
 
-      <div className="flex-1 px-6 py-5">
+      <div className="min-w-0 flex-1 px-4 py-4 sm:px-6 sm:py-5">
         <p className="sr-only" aria-live="polite">{announcement}</p>
 
         {status === "idle" && (

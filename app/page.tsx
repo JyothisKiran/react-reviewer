@@ -206,8 +206,8 @@ export default function Home() {
         </div>
       </header>
 
-      <main className="mx-auto grid max-w-app gap-section px-page py-8 sm:py-10 lg:grid-cols-[minmax(18rem,0.78fr)_minmax(0,1.22fr)] lg:gap-12">
-        <div className="flex flex-col gap-6 rounded-panel border border-rule bg-sheet p-5 shadow-panel sm:p-6">
+      <main className="mx-auto grid grid-cols-1 max-w-app gap-section px-page py-8 sm:py-10 lg:grid-cols-[minmax(18rem,0.78fr)_minmax(0,1.22fr)] lg:gap-12">
+        <div className="flex min-w-0 flex-col gap-6 rounded-panel border border-rule bg-sheet p-5 shadow-panel sm:p-6">
           <fieldset disabled={reviewing} className="flex flex-col gap-3">
             <legend className="font-bold">Review input</legend>
             <div className="grid grid-cols-2 rounded-control border border-rule bg-paper p-1">
