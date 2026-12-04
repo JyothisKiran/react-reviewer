@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type RefObject } from "react";
 import type { SourceFile } from "@/lib/files";
 import type { PullRequestReviewResult, ReviewResult } from "@/lib/review";
 import { SEVERITIES, type Severity } from "@/lib/review/constants";
@@ -14,9 +14,13 @@ import { SeverityBadge } from "./SeverityBadge";
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pencil";
 
-type Props = { result: ReviewResult | PullRequestReviewResult; files: SourceFile[] };
+type Props = {
+  result: ReviewResult | PullRequestReviewResult;
+  files: SourceFile[];
+  summaryHeadingRef?: RefObject<HTMLHeadingElement | null>;
+};
 
-export function ReviewResults({ result, files }: Props) {
+export function ReviewResults({ result, files, summaryHeadingRef }: Props) {
   const { review, dropped } = result;
   const pullRequest = "mode" in result ? result : undefined;
   const hasLinterOutput = result.linter.findings.length > 0 || result.linter.diagnostics.length > 0;
@@ -46,7 +50,14 @@ export function ReviewResults({ result, files }: Props) {
         />
       )}
       <section aria-labelledby="summary-heading" className="rounded-panel border border-rule bg-paper p-4 shadow-panel sm:p-5">
-        <h3 id="summary-heading" className="sr-only">Summary</h3>
+        <h3
+          ref={summaryHeadingRef}
+          id="summary-heading"
+          tabIndex={-1}
+          className="mb-3 rounded-sm text-sm font-bold uppercase tracking-wide text-ink/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pencil"
+        >
+          Summary
+        </h3>
         <dl className="flex flex-wrap gap-2">
           <div className="flex min-w-32 flex-col rounded-control border border-rule bg-sheet px-3 py-2">
             <dt className="text-xs font-bold uppercase tracking-wide text-ink/70">Rating</dt>

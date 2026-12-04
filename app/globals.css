@@ -10,6 +10,10 @@
   --color-disabled: #e7e9ee;
   --color-disabled-ink: #475569;
   --color-highlight: #fff4b8;
+  --color-status-error: #8b1e1e;
+  --color-status-error-surface: #fff4f2;
+  --color-status-notice: #2b50aa;
+  --color-status-notice-surface: #f3f6ff;
   /* Severity colours: always paired with a text label. Each is at least 5.3:1 with white text. */
   --color-sev-critical: #a4161a;
   --color-sev-high: #b93815;

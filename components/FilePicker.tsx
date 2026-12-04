@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type DragEvent } from "react";
 import {
   MAX_FILES, MAX_TOTAL_CHARS, readFiles, toKB, totalChars, type FileLimit, type SourceFile,
 } from "@/lib/files";
+import { StatusBanner } from "./StatusBanner";
 
 const secondaryButton =
   "inline-flex min-h-11 items-center justify-center rounded-control border border-rule bg-sheet px-3 py-2 text-sm font-bold text-ink transition-colors duration-200 hover:border-pencil hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pencil disabled:cursor-not-allowed disabled:border-rule disabled:bg-disabled disabled:text-disabled-ink";
@@ -115,26 +116,34 @@ export function FilePicker({ files, onAdd, onRemove, onClear, disabled }: Props)
         {overLimit && ". Remove some files to review the rest together."}
       </p>
       {skipped > 0 && (
-        <p className="text-sm text-ink/70">
-          Skipped {skipped} {skipped === 1 ? "file" : "files"} that are not source code, such as images,
-          lockfiles and node_modules.
-        </p>
+        <StatusBanner label="Skipped files" variant="notice">
+          <p>
+            Skipped {skipped} {skipped === 1 ? "file" : "files"} that are not source code, such as images,
+            lockfiles and node_modules.
+          </p>
+        </StatusBanner>
       )}
       {readErrors.length > 0 && (
-        <ul aria-live="polite" className="text-sm text-red-700">
+        <ul aria-live="polite" className="flex flex-col gap-2">
           {readErrors.map((path) => (
-            <li key={path}>Could not read {path}. Try selecting this file again.</li>
+            <li key={path}>
+              <StatusBanner label="File read error" variant="error">
+                <p>Could not read {path}. Try selecting this file again.</p>
+              </StatusBanner>
+            </li>
           ))}
         </ul>
       )}
       {limitNotice && (
-        <p role="status" className="text-sm text-red-700">
-          Stopped reading at the {limitNotice.limit === "file-count"
-            ? `${MAX_FILES}-file`
-            : `${MAX_TOTAL_CHARS.toLocaleString("en-US")}-character`} limit.
-          {" "}Kept {limitNotice.kept} selected {limitNotice.kept === 1 ? "file" : "files"} and skipped{" "}
-          {limitNotice.skipped} selected {limitNotice.skipped === 1 ? "file" : "files"}. Existing files were kept.
-        </p>
+        <StatusBanner role="status" label="File limit reached" variant="notice">
+          <p>
+            Stopped reading at the {limitNotice.limit === "file-count"
+              ? `${MAX_FILES}-file`
+              : `${MAX_TOTAL_CHARS.toLocaleString("en-US")}-character`} limit.
+            {" "}Kept {limitNotice.kept} selected {limitNotice.kept === 1 ? "file" : "files"} and skipped{" "}
+            {limitNotice.skipped} selected {limitNotice.skipped === 1 ? "file" : "files"}. Existing files were kept.
+          </p>
+        </StatusBanner>
       )}
 
       <details className="rounded-panel border border-rule bg-sheet p-4">
