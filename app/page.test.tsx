@@ -46,6 +46,94 @@ describe("Home review flow", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("moves focus from submit to cancel and back when a review is cancelled", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation((_input, init) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Home />);
+
+    await user.click(screen.getByRole("button", { name: "Add a test file" }));
+    const submit = screen.getByRole("button", { name: "Review 1 file" });
+    submit.focus();
+    await user.keyboard("{Enter}");
+
+    const cancel = await screen.findByRole("button", { name: "Cancel review" });
+    await waitFor(() => expect(cancel).toHaveFocus());
+    await user.click(cancel);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Review 1 file" })).toBeEnabled());
+    expect(submit).toHaveFocus();
+  });
+
+  it("focuses the results summary when a review started from submit succeeds", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({
+        review: {
+          summary: "A successful review.",
+          rating: "good",
+          readiness: "ready",
+          strengths: [],
+          assumptions: [],
+          findings: [],
+        },
+        dropped: [],
+        meta: { model: "test", promptVersion: "review.v2", latencyMs: 1, calls: 1, validationRetries: 0, lintLatencyMs: 0 },
+        linter: { findings: [], diagnostics: [], latencyMs: 0 },
+      }), { status: 200, headers: { "Content-Type": "application/json" } }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Home />);
+
+    await user.click(screen.getByRole("button", { name: "Add a test file" }));
+    const submit = screen.getByRole("button", { name: "Review 1 file" });
+    submit.focus();
+    await user.keyboard("{Enter}");
+
+    const summary = await screen.findByRole("heading", { name: "Summary" });
+    await waitFor(() => expect(summary).toHaveFocus());
+  });
+
+  it("returns focus to submit when a review started from submit fails", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>().mockResolvedValue(
+        new Response(JSON.stringify({ error: "Review failed." }), {
+          status: 500,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
+    render(<Home />);
+
+    await user.click(screen.getByRole("button", { name: "Add a test file" }));
+    const submit = screen.getByRole("button", { name: "Review 1 file" });
+    submit.focus();
+    await user.keyboard("{Enter}");
+
+    await screen.findByText("Review failed.");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Review 1 file" })).toHaveFocus());
+  });
+
+  it("does not move focus to cancel when review starts without submit focused", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockReturnValue(new Promise<Response>(() => {}));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Home />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Add a test file" }));
+    const submit = screen.getByRole("button", { name: "Review 1 file" });
+    const priorFocus = document.activeElement;
+    fireEvent.click(submit);
+
+    const cancel = await screen.findByRole("button", { name: "Cancel review" });
+    expect(cancel).not.toHaveFocus();
+    expect(document.activeElement).toBe(priorFocus);
+  });
+
   it("starts only one request when submit is triggered twice in flight", () => {
     const fetchMock = vi.fn<typeof fetch>().mockReturnValue(new Promise<Response>(() => {}));
     vi.stubGlobal("fetch", fetchMock);

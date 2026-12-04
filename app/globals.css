@@ -2,12 +2,18 @@
 @plugin "@tailwindcss/typography";
 
 @theme inline {
-  --color-ink: #14213d;
-  --color-paper: #f4f6f9;
+  --color-ink: #182230;
+  --color-paper: #f7f7f5;
   --color-sheet: #ffffff;
-  --color-rule: #d6dde8;
+  --color-rule: #d9dce2;
   --color-pencil: #2b50aa;
+  --color-disabled: #e7e9ee;
+  --color-disabled-ink: #475569;
   --color-highlight: #fff4b8;
+  --color-status-error: #8b1e1e;
+  --color-status-error-surface: #fff4f2;
+  --color-status-notice: #2b50aa;
+  --color-status-notice-surface: #f3f6ff;
   /* Severity colours: always paired with a text label. Each is at least 5.3:1 with white text. */
   --color-sev-critical: #a4161a;
   --color-sev-high: #b93815;
@@ -16,4 +22,22 @@
   --color-sev-suggestion: #4b5563;
   --font-sans: var(--font-atkinson), system-ui, sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+  --text-display: 2rem;
+  --text-display--line-height: 1.15;
+  --container-app: 80rem;
+  --spacing-page: clamp(1rem, 3vw, 2rem);
+  --spacing-section: 2rem;
+  --radius-control: 0.625rem;
+  --radius-panel: 0.875rem;
+  --shadow-panel: 0 1px 2px rgb(24 34 48 / 0.06), 0 8px 24px rgb(24 34 48 / 0.04);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    scroll-behavior: auto !important;
+    transition: none !important;
+  }
 }

@@ -1,13 +1,13 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FilePicker } from "@/components/FilePicker";
 import { ReviewOutput, type ReviewStatus } from "@/components/ReviewOutput";
 import { MAX_CHANGE_CHARS, MAX_FILES, MAX_TOTAL_CHARS, mergeFiles, totalChars, type SourceFile } from "@/lib/files";
 import type { PullRequestReviewResult, ReviewResult, SkippedPullRequestFile } from "@/lib/review";
 
 const field =
-  "w-full rounded-md border border-rule bg-sheet px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-pencil";
+  "min-h-11 w-full rounded-control border border-rule bg-sheet px-3 py-2.5 text-sm transition-colors duration-200 hover:border-ink/40 focus-visible:border-pencil focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pencil disabled:cursor-not-allowed disabled:bg-paper disabled:text-ink/70";
 
 type ReviewMode = "files" | "pull-request";
 type PullRequestFailureDetails = {
@@ -69,6 +69,10 @@ export default function Home() {
   const [pullRequestFailure, setPullRequestFailure] = useState<PullRequestFailureDetails | null>(null);
   const [runId, setRunId] = useState(0);
   const activeController = useRef<AbortController | null>(null);
+  const submitButton = useRef<HTMLButtonElement>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const summaryHeading = useRef<HTMLHeadingElement>(null);
+  const restoreReviewFocus = useRef(false);
 
   const reviewing = status === "reviewing";
   const withinLimits = files.length <= MAX_FILES && totalChars(files) <= MAX_TOTAL_CHARS;
@@ -78,10 +82,22 @@ export default function Home() {
       : pullRequestUrl.trim().length > 0
   );
 
+  useEffect(() => {
+    if (!restoreReviewFocus.current) return;
+    if (status === "reviewing") {
+      cancelButton.current?.focus();
+      return;
+    }
+    if (status === "done") summaryHeading.current?.focus();
+    else if (status === "idle" || status === "error") submitButton.current?.focus();
+    restoreReviewFocus.current = false;
+  }, [status]);
+
   async function handleReview() {
     if (activeController.current) return;
     const controller = new AbortController();
     activeController.current = controller;
+    restoreReviewFocus.current = document.activeElement === submitButton.current;
 
     // Keep the files as sent, so "Show code" matches what was reviewed even if the list changes.
     const requestMode = mode;
@@ -198,38 +214,50 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-paper text-ink">
       <header className="border-b border-rule bg-sheet">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-baseline justify-between gap-2 px-6 py-5">
-          <h1 className="text-2xl font-bold">React Reviewer</h1>
-          <p className="text-ink/70">Senior-level code review for React and TypeScript files.</p>
+        <div className="mx-auto flex max-w-app flex-col gap-1 px-page py-6 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+          <h1 className="text-display font-bold tracking-tight">React Reviewer</h1>
+          <p className="max-w-prose text-sm text-ink/70 sm:text-base">
+            Senior-level code review for React and TypeScript files.
+          </p>
         </div>
       </header>
 
-      <main className="mx-auto grid max-w-6xl gap-8 px-6 py-8 lg:grid-cols-[380px_minmax(0,1fr)]">
-        <div className="flex flex-col gap-6">
-          <fieldset disabled={reviewing} className="flex flex-wrap gap-x-5 gap-y-2">
-            <legend className="mb-2 font-bold">Review input</legend>
-            <label className="flex items-center gap-2">
-              <input
-                type="radio"
-                name="review-mode"
-                value="files"
-                checked={mode === "files"}
-                onChange={() => switchMode("files")}
-                className="h-4 w-4 accent-pencil focus-visible:outline-2 focus-visible:outline-pencil"
-              />
-              Files or paste
-            </label>
-            <label className="flex items-center gap-2">
-              <input
-                type="radio"
-                name="review-mode"
-                value="pull-request"
-                checked={mode === "pull-request"}
-                onChange={() => switchMode("pull-request")}
-                className="h-4 w-4 accent-pencil focus-visible:outline-2 focus-visible:outline-pencil"
-              />
-              GitHub pull request
-            </label>
+      <main className="mx-auto grid grid-cols-1 items-start max-w-app gap-section px-page py-8 sm:py-10 lg:grid-cols-[minmax(18rem,0.78fr)_minmax(0,1.22fr)] lg:gap-12">
+        <div className="flex min-w-0 flex-col gap-6 rounded-panel border border-rule bg-sheet p-5 shadow-panel sm:p-6">
+          <fieldset disabled={reviewing} className="flex flex-col gap-3">
+            <legend className="font-bold">Review input</legend>
+            <div className="grid grid-cols-2 rounded-control border border-rule bg-paper p-1">
+              <label className={`relative flex min-h-11 cursor-pointer items-center justify-center rounded-control px-3 text-center text-sm font-bold transition-colors duration-200 ${
+                mode === "files" ? "bg-sheet text-ink shadow-sm" : "text-ink/70 hover:text-ink"
+              }`}>
+                <input
+                  type="radio"
+                  name="review-mode"
+                  value="files"
+                  checked={mode === "files"}
+                  onChange={() => switchMode("files")}
+                  className="peer absolute inset-0 z-10 m-0 h-full w-full cursor-pointer opacity-0"
+                />
+                <span className="rounded-sm peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-pencil peer-disabled:text-disabled-ink">
+                  Files or paste
+                </span>
+              </label>
+              <label className={`relative flex min-h-11 cursor-pointer items-center justify-center rounded-control px-3 text-center text-sm font-bold transition-colors duration-200 ${
+                mode === "pull-request" ? "bg-sheet text-ink shadow-sm" : "text-ink/70 hover:text-ink"
+              }`}>
+                <input
+                  type="radio"
+                  name="review-mode"
+                  value="pull-request"
+                  checked={mode === "pull-request"}
+                  onChange={() => switchMode("pull-request")}
+                  className="peer absolute inset-0 z-10 m-0 h-full w-full cursor-pointer opacity-0"
+                />
+                <span className="rounded-sm peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-pencil peer-disabled:text-disabled-ink">
+                  GitHub pull request
+                </span>
+              </label>
+            </div>
           </fieldset>
 
           {mode === "files" ? (
@@ -242,7 +270,7 @@ export default function Home() {
                 disabled={reviewing}
               />
 
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-2">
                 <label htmlFor="change" className="font-bold">
                   Describe the change <span className="font-normal text-ink/70">(optional)</span>
                 </label>
@@ -262,7 +290,7 @@ export default function Home() {
               </div>
             </>
           ) : (
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <label htmlFor="pull-request-url" className="font-bold">GitHub pull request URL</label>
               <p id="pull-request-url-hint" className="text-sm text-ink/70">
                 Enter a public pull request URL in the format https://github.com/owner/repo/pull/123.
@@ -283,18 +311,30 @@ export default function Home() {
           )}
 
           <button
+            ref={submitButton}
             type="button"
             onClick={handleReview}
             disabled={!canReview}
-            className="rounded-md bg-pencil px-4 py-3 font-bold text-white hover:bg-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pencil disabled:cursor-not-allowed disabled:opacity-50"
+            className="mt-1 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-control border border-pencil bg-pencil px-4 py-3 font-bold text-white shadow-sm transition-[background-color,border-color,box-shadow,transform] duration-200 ease-out hover:border-ink hover:bg-ink hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pencil active:translate-y-px disabled:transform-none disabled:cursor-not-allowed disabled:border-rule disabled:bg-disabled disabled:text-disabled-ink disabled:shadow-none motion-reduce:active:translate-y-0"
           >
-            {buttonLabel}
+            {reviewing ? (
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4 animate-spin">
+                <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" />
+                <path d="M21 12a9 9 0 0 0-9-9" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="3" />
+              </svg>
+            ) : (
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4">
+                <path d="M5 12h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
+              </svg>
+            )}
+            <span>{buttonLabel}</span>
           </button>
           {reviewing && (
             <button
+              ref={cancelButton}
               type="button"
               onClick={handleCancel}
-              className="rounded-md border border-rule bg-sheet px-4 py-3 font-bold hover:border-pencil focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pencil"
+              className="inline-flex min-h-11 w-full items-center justify-center rounded-control border border-pencil bg-status-notice-surface px-4 py-2.5 font-bold text-pencil transition-colors duration-150 hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pencil"
             >
               Cancel review
             </button>
@@ -309,6 +349,7 @@ export default function Home() {
           runId={runId}
           mode={mode}
           pullRequestFailure={pullRequestFailure}
+          summaryHeadingRef={summaryHeading}
         />
       </main>
     </div>

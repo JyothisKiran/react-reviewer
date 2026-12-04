@@ -35,13 +35,16 @@ export function FindingCard({ finding, fileContent, githubLineUrl }: Props) {
   return (
     <article
       aria-labelledby={`${id}-title`}
-      className={`rounded-lg border border-l-4 border-rule bg-sheet p-4 ${SEVERITY_BORDER[finding.severity]}`}
+      className={`min-w-0 rounded-panel border border-l-4 border-rule bg-sheet p-4 shadow-panel sm:p-5 ${SEVERITY_BORDER[finding.severity]}`}
     >
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink/70">
+      <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-ink/70">
         <SeverityBadge severity={finding.severity} />
-        <span>{humanize(finding.category)}</span>
+        <span className="rounded-control border border-rule bg-paper px-2 py-1">{humanize(finding.category)}</span>
         <span aria-hidden="true">·</span>
         <span>{humanize(finding.kind)}</span>
+      </div>
+      <p className="mt-3 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-control border border-rule bg-paper px-3 py-2 text-sm">
+        <span className="min-w-0 break-all font-mono text-xs text-ink sm:text-sm">{finding.file}</span>
         <span aria-hidden="true">·</span>
         {githubLineUrl ? (
           <a
@@ -49,31 +52,31 @@ export function FindingCard({ finding, fileContent, githubLineUrl }: Props) {
             target="_blank"
             rel="noopener noreferrer"
             aria-label={`View ${finding.file} ${lineLabel(finding)} on GitHub`}
-            className="font-bold text-pencil underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pencil"
+            className="shrink-0 rounded text-pencil underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pencil"
           >
             {lineLabel(finding)}
           </a>
         ) : (
-          <span>{lineLabel(finding)}</span>
+          <span className="shrink-0 font-bold">{lineLabel(finding)}</span>
         )}
       </p>
-      <h5 id={`${id}-title`} className="mt-2 text-base font-bold">{finding.title}</h5>
+      <h5 id={`${id}-title`} className="mt-4 break-words text-lg font-bold tracking-tight">{finding.title}</h5>
 
-      <dl className="mt-2 flex flex-col gap-2">
-        <div>
-          <dt className="text-sm font-bold">Why</dt>
-          <dd><ModelText>{finding.why}</ModelText></dd>
+      <dl className="mt-4 grid min-w-0 gap-4 md:grid-cols-2">
+        <div className="min-w-0">
+          <dt className="text-sm font-bold text-ink/70">Why</dt>
+          <dd><ModelText className="break-words">{finding.why}</ModelText></dd>
         </div>
-        <div>
-          <dt className="text-sm font-bold">Fix</dt>
-          <dd><ModelText>{finding.fix}</ModelText></dd>
+        <div className="min-w-0">
+          <dt className="text-sm font-bold text-ink/70">Fix</dt>
+          <dd><ModelText className="break-words">{finding.fix}</ModelText></dd>
         </div>
         {finding.suggestedCode && (
-          <div>
-            <dt className="text-sm font-bold">Suggested code</dt>
+          <div className="min-w-0 md:col-span-2">
+            <dt className="text-sm font-bold text-ink/70">Suggested code</dt>
             <dd>
-              <pre className="mt-1 overflow-x-auto rounded-md border border-rule bg-paper p-3 font-mono text-sm">
-                <code>{finding.suggestedCode}</code>
+              <pre className="mt-2 max-w-full overflow-x-auto rounded-control border border-rule bg-paper p-3 font-mono text-sm">
+                <code className="block min-w-max">{finding.suggestedCode}</code>
               </pre>
             </dd>
           </div>
@@ -87,7 +90,7 @@ export function FindingCard({ finding, fileContent, githubLineUrl }: Props) {
             aria-expanded={showCode}
             aria-controls={`${id}-code`}
             onClick={() => setShowCode((shown) => !shown)}
-            className="rounded-md border border-rule px-3 py-1.5 text-sm font-bold hover:border-pencil focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pencil"
+            className="min-h-10 rounded-control border border-rule bg-paper px-3 py-1.5 text-sm font-bold transition-colors duration-150 hover:border-pencil focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pencil"
           >
             {showCode ? "Hide code" : "Show code"}{" "}
             <span className="sr-only">for {finding.title}</span>
@@ -106,10 +109,10 @@ function CodeExcerpt({ file, rows }: { file: string; rows: Row[] }) {
   const last = rows[rows.length - 1].number;
   return (
     <figure>
-      <figcaption className="text-sm text-ink/70">
-        <span className="font-mono">{file}</span>, lines {first}–{last}. Flagged lines are marked ▶.
+      <figcaption className="break-words text-sm text-ink/70">
+        <span className="break-all font-mono">{file}</span>, lines {first}–{last}. Flagged lines are marked ▶.
       </figcaption>
-      <pre className="mt-1 overflow-x-auto rounded-md border border-rule bg-paper py-2 font-mono text-sm">
+      <pre className="mt-2 max-w-full overflow-x-auto rounded-control border border-rule bg-paper py-2 font-mono text-sm">
         <code className="block min-w-fit">
           {rows.map((row) => (
             <span key={row.number} data-flagged={row.flagged || undefined} className={`flex ${row.flagged ? "bg-highlight" : ""}`}>
